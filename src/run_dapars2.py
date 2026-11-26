@@ -107,7 +107,7 @@ def sum_bedgraphs(paths, out, chrom_order):
 
 
 def welch(a, b):
-    """Two-sided Welch t-test p-value, or None when not testable."""
+    """Two-sided Welch t-test p-value, or None when not testable (incl. non-finite t or df)."""
     if len(a) < 2 or len(b) < 2:
         return None
     ma, mb = sum(a) / len(a), sum(b) / len(b)
@@ -117,8 +117,10 @@ def welch(a, b):
     if se2 <= 0:
         return None
     t = (ma - mb) / math.sqrt(se2)
-    df = se2 ** 2 / ((va / len(a)) ** 2 / (len(a) - 1) + (vb / len(b)) ** 2 / (len(b) - 1))
-    return _incomplete_beta(df / 2.0, 0.5, df / (df + t * t))
+    denominator = (va / len(a)) ** 2 / (len(a) - 1) + (vb / len(b)) ** 2 / (len(b) - 1)
+    if denominator <= 0:
+        return None
+    return _t_pvalue(t, se2 ** 2 / denominator)
 
 
 def paired_t(differences):
@@ -131,22 +133,33 @@ def paired_t(differences):
     variance = sum((d - mean) ** 2 for d in differences) / (n - 1)
     if variance <= 0:
         return None
-    t = mean / math.sqrt(variance / n)
-    df = n - 1
+    return _t_pvalue(mean / math.sqrt(variance / n), n - 1)
+
+
+def _t_pvalue(t, df):
+    """Two-sided t p-value, or None when t or df is not finite."""
+    if not (math.isfinite(t) and math.isfinite(df)) or df <= 0:
+        return None
     return _incomplete_beta(df / 2.0, 0.5, df / (df + t * t))
 
 
 def _incomplete_beta(a, b, x):
-    """Regularized incomplete beta I_x(a, b) (continued fraction, Numerical Recipes).
-    With a = df/2, b = 1/2 and x = df/(df + t^2) it is the two-sided t p-value."""
+    """Regularized incomplete beta I_x(a, b) (Numerical Recipes betai).
+    With a = df/2, b = 1/2 and x = df/(df + t^2) it is the two-sided t p-value.
+    The orientation is chosen once: near x = (a+1)/(a+b+2) rounding can make
+    the swap test true both ways, so swapping recursively never terminates."""
     if x <= 0:
         return 0.0
     if x >= 1:
         return 1.0
+    if x > (a + 1) / (a + b + 2):
+        return 1.0 - _beta_continued_fraction(b, a, 1 - x)
+    return _beta_continued_fraction(a, b, x)
+
+
+def _beta_continued_fraction(a, b, x):
     front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
                      + a * math.log(x) + b * math.log(1 - x))
-    if x > (a + 1) / (a + b + 2):
-        return 1.0 - _incomplete_beta(b, a, 1 - x)
     c, d = 1.0, 1.0 - (a + b) * x / (a + 1)
     d = 1.0 / (d if abs(d) > 1e-300 else 1e-300)
     f = d

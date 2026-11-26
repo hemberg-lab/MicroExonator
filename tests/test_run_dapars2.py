@@ -18,8 +18,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.run_dapars2 import (FORK_RUNNER, benjamini_hochberg, compare, overlapping_opposite_strands, paired_t,
-                             sum_bedgraphs, welch)
+from src.run_dapars2 import (FORK_RUNNER, _incomplete_beta, benjamini_hochberg, compare,
+                             overlapping_opposite_strands, paired_t, sum_bedgraphs, welch)
+
+try:
+    import scipy  # noqa: F401
+    HAS_SCIPY = True
+except ImportError:
+    HAS_SCIPY = False
 
 CHROM_LENGTH = 20000
 # two 3' UTRs: + strand 2000-5000 (proximal site ~3500), - strand 10000-13000 (~11500)
@@ -117,6 +123,32 @@ class PairedDesignTests(unittest.TestCase):
             with gzip.open(root / "out" / "results.tsv.gz", "rt") as stream:
                 rows = list(csv.DictReader(stream, delimiter="\t"))
             return rows, json.loads((root / "out" / "status.json").read_text())
+
+    def test_incomplete_beta_boundary_does_not_recurse(self):
+        # x sits on the swap threshold (a+1)/(a+b+2) and rounding made the swap
+        # test true in both orientations (PRJNA527289 RecursionError).
+        # scipy.special.betainc(a, 0.5, x) = 0.09372181664418185
+        a, x = 29.585240004106193, 0.9532495315662892
+        self.assertGreater(x, (a + 1) / (a + 0.5 + 2))
+        self.assertGreater(1 - x, (0.5 + 1) / (a + 0.5 + 2))
+        self.assertAlmostEqual(_incomplete_beta(a, 0.5, x), 0.09372181664418185, places=10)
+
+    def test_non_finite_statistics_are_not_testable(self):
+        self.assertIsNone(welch([0.1, float("nan")], [0.2, 0.3]))
+        self.assertIsNone(welch([0.1, float("inf")], [0.2, 0.3]))
+        self.assertIsNone(paired_t([0.1, float("nan")]))
+        self.assertIsNone(paired_t([0.1, float("inf")]))
+
+    @unittest.skipUnless(HAS_SCIPY, "scipy not installed")
+    def test_pvalues_match_scipy(self):
+        import random
+        from scipy import stats
+        rng = random.Random(11)
+        for _ in range(500):
+            a = [rng.gauss(0.5, rng.uniform(0.01, 0.3)) for _ in range(rng.randint(2, 12))]
+            b = [rng.gauss(0.5 + rng.uniform(-0.3, 0.3), rng.uniform(0.01, 0.3)) for _ in range(rng.randint(2, 12))]
+            self.assertAlmostEqual(welch(a, b), stats.ttest_ind(a, b, equal_var=False).pvalue, places=8)
+            self.assertAlmostEqual(paired_t(a), stats.ttest_1samp(a, 0).pvalue, places=8)
 
     def test_paired_t_matches_reference(self):
         # scipy.stats.ttest_1samp([0.1, 0.25, 0.18], 0).pvalue
