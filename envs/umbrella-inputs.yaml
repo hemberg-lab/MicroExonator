@@ -7,3 +7,6 @@ dependencies:
   - sra-tools=3.2.1
   - samtools=1.20
   - pigz=2.8
+  # source_type url downloads (src/umbrella_stage_reads.py stage_url); the
+  # version the solver already pulled in through sra-tools
+  - curl=8.8.0

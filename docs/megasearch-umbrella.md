@@ -59,15 +59,41 @@ in the config, MicroExonator behaves exactly as before.
 |---|---|
 | `sample_id`, `run_id`, `biological_replicate_id` | IDs (letters, digits, `_`, `.`, `-`) |
 | `project_id`, `batch_id`, `group` | IDs |
-| `source_type` | `sra`, `fastq`, `cram`, `bam` |
-| `source_1`, `source_2` | accession or path; `source_2` only for local PE FASTQ |
+| `source_type` | `sra`, `url`, `fastq`, `cram`, `bam` |
+| `source_1`, `source_2` | SRA accession, http(s) URL or local path; `source_2` only for PE FASTQ or url runs |
 | `layout` | `SE`, `PE` |
 | `strandedness` | `unstranded`, `firststrand`, `secondstrand`, `auto` |
 | `reference_id` | the content-derived ID of the reference bundle |
 | `include` | `true`, `false` (excluded runs need a `reason` column) |
 
+Optional columns `source_md5_1` and `source_md5_2` (url runs only) give the
+expected MD5 of each downloaded file, 32 hexadecimal characters; leave them
+empty to skip the check.
+
 Runs of one `biological_replicate_id` are technical runs: count tables are
 summed per replicate and they never count as independent replicates.
+
+**URL runs** (`source_type: url`). `source_1` (and `source_2` for the second
+mate of a PE run) is an http(s) URL of a FASTQ file, `.fastq`, `.fastq.gz` or
+`.fastq.bz2`, for data with no SRA mirror (some ENCODE files, for example).
+Like `sra`, nothing is fetched before the run starts: the staging job
+downloads each file with `curl -fsSL --retry 5` into its scratch directory
+(`umbrella_stage_tmpdir`), checks the MD5 when one is given (a mismatch fails
+the job with both checksums), then cleans and gzips it into the run's staged
+reads like any other FASTQ. The staged reads are always a new file, never a
+link to the download, and the download is deleted afterwards. URLs are never
+resolved as local paths. Runs may be merged with `library_id` (all members
+must be url runs; each is downloaded and appended one at a time). A url
+run's processing identity includes its URLs and, when set, its MD5s; adding
+the MD5 columns leaves every sra, fastq, bam and cram run's identity
+unchanged. This is the umbrella's version of the legacy `sample_url.tsv`
+route in `rules/init.smk`, which `rules/Get_data.smk` disables in umbrella
+mode. Example rows (other required columns as usual):
+
+```
+run_id        source_type  source_1                                                                        source_2  layout  source_md5_1
+ENCFF676PFC   url          https://www.encodeproject.org/files/ENCFF676PFC/@@download/ENCFF676PFC.fastq.gz           SE      <md5 from ENCODE>
+```
 
 **Libraries** (optional column `library_id`). Runs sharing a `library_id`,
 such as the lanes or resequencing runs of one library, are merged into one
@@ -181,7 +207,7 @@ checkout, R installation or scheduler submission. It is pinned in
 remain a cluster validation step.
 
 **Software environments.** Run with `--use-conda`. The new umbrella tools are
-declared in rule-local environments: read staging (`sra-tools`, `samtools`),
+declared in rule-local environments: read staging (`sra-tools`, `samtools`, `curl`),
 alignment and coverage (HISAT2, samtools, featureCounts, rMATS, bedtools,
 bedGraphToBigWig), reference and Salmon quantification (HISAT2, Salmon,
 gffread), DESeq2/SUPPA2, LeafCutter, and NumPy for MicroExonator delta.
@@ -389,8 +415,10 @@ nothing per run or per shard does. Check with a dry run first.
   materialized shard from a checkout using the older
   whole-manifest checksum guard needs review before reuse; do not delete or
   overwrite it blindly.
-- **SRA downloads.** Staging an SRA run takes one `get_data` resource, as
-  the legacy download rules do: `--resources get_data=10` allows ten at once.
+- **SRA and URL downloads.** Staging an `sra` or `url` run takes one
+  `get_data` resource, as the legacy download rules do:
+  `--resources get_data=10` allows ten downloads at once. A failed download is
+  retried twice by Snakemake, each time from scratch.
 - **Checking temporaries.** `snakemake --delete-temp-output --dry-run`
   lists what would be removed.
 - **Local smoke test.** `tests/integration/mm10_simulated/run_umbrella_smoke.py`

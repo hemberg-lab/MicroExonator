@@ -8,7 +8,8 @@ import os
 import shutil
 import subprocess
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlsplit
 
 from umbrella_manifest import load_umbrella_manifest
 
@@ -142,6 +143,48 @@ def stage_sra(accession, work, paired, threads=1):
     return _sra_reads(work, accession, paired)
 
 
+def _url_suffix(url):
+    """The compression suffix of a URL's file name: ".gz", ".bz2" or "" (plain FASTQ)."""
+    suffix = PurePosixPath(unquote(urlsplit(url).path)).suffix.lower()
+    return suffix if suffix in (".gz", ".bz2") else ""
+
+
+def file_md5(path):
+    digest = hashlib.md5()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def stage_url(url, work, name, md5=""):
+    """Download one FASTQ file from an http(s) URL into `work`; returns its path.
+
+    curl retries transient failures; any HTTP error fails the job (and
+    Snakemake's retries start the run again). When `md5` is given the
+    download must match it. The file keeps the URL's compression suffix so
+    the clean-and-gzip path opens it correctly.
+    """
+    target = Path(work) / (name + ".fastq" + _url_suffix(url))
+    subprocess.run(["curl", "-fsSL", "--retry", "5",
+                    "-o", str(target), url], check=True)
+    if md5:
+        actual = file_md5(target)
+        if actual != md5.lower():
+            target.unlink()
+            raise ValueError("MD5 mismatch for {}: expected {}, downloaded file has {}; the "
+                             "download is corrupt or the manifest's source_md5 is wrong".format(
+                                 url, md5.lower(), actual))
+    return target
+
+
+def _stage_url_sources(sources, md5s, work, paired):
+    """Download a url run's mates (one or two) into `work`; returns their paths."""
+    count = 2 if paired else 1
+    return [stage_url(url, work, "R{}".format(mate), md5)
+            for mate, (url, md5) in enumerate(zip(sources[:count], md5s[:count]), start=1)]
+
+
 # reads compared to spot a duplicate submission (the same reads under another
 # run accession): the first records' sequences, names ignored
 FINGERPRINT_RECORDS = 100000
@@ -173,12 +216,17 @@ def stage_library(record, targets, threads=1, scratch=None):
     """
     writers = [CleanGzipWriter(target, threads) for target in targets]
     seen = {}
+    member_md5 = record.member_md5 or (("", ""),) * len(record.members)
     try:
-        for run_id, source_1, source_2 in record.members:
+        for (run_id, source_1, source_2), md5s in zip(record.members, member_md5):
             with tempfile.TemporaryDirectory(dir=str(scratch or targets[0].parent),
                                              prefix="stage_{}_".format(run_id)) as work_name:
                 if record.source_type == "sra":
                     sources = stage_sra(source_1, Path(work_name), len(targets) == 2, threads)
+                elif record.source_type == "url":
+                    # one member downloaded at a time; its temp dir goes with it
+                    sources = _stage_url_sources((source_1, source_2), md5s,
+                                                 Path(work_name), len(targets) == 2)
                 else:
                     sources = [source_1] + ([source_2] if len(targets) == 2 else [])
                 print_ = fingerprint(sources[0])
@@ -215,7 +263,7 @@ def stage_run(manifest_path, run_id, r1, r2=None, threads=1, tmpdir=None, allow_
             "would {} it. Usually a rule, parameter or input upstream changed; "
             "`snakemake -n -r quant_umbrella` shows why. To reprocess on purpose, set "
             "umbrella_allow_restage: true".format(
-                run_id, "download" if record.source_type == "sra" else "restage"))
+                run_id, "download" if record.source_type in ("sra", "url") else "restage"))
     if (record.layout == "PE") != (r2 is not None):
         raise ValueError("output mate count does not match {} layout".format(record.layout))
 
@@ -242,6 +290,16 @@ def stage_run(manifest_path, run_id, r1, r2=None, threads=1, tmpdir=None, allow_
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=str(scratch), prefix="stage_{}_".format(run_id)) as work_name:
         work = Path(work_name)
+        if record.source_type == "url":
+            # Downloaded files live in the temp dir, so the staged reads are
+            # always written (cleaned and gzipped), never linked to them.
+            sources = _stage_url_sources((record.source_1, record.source_2),
+                                         (record.source_md5_1, record.source_md5_2), work, r2 is not None)
+            for source, target in zip(sources, targets):
+                with _open_fastq(source) as incoming:
+                    _gzip_stream(incoming, target, threads)
+                source.unlink()   # free the scratch copy as soon as it is staged
+            return
         if record.source_type == "sra":
             sources = stage_sra(record.source_1, work, r2 is not None, threads)
         elif r2 is not None:

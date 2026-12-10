@@ -4,7 +4,7 @@ import re
 import shlex
 import subprocess
 
-from src.umbrella_manifest import link_legacy_fastq
+from src.umbrella_manifest import REMOTE_SOURCES, link_legacy_fastq
 
 
 def umbrella_run(wildcards):
@@ -20,7 +20,9 @@ def umbrella_run(wildcards):
 
 def umbrella_sources(wildcards):
     run = umbrella_run(wildcards)
-    if run.source_type == "sra":
+    if run.source_type in REMOTE_SOURCES:
+        # sra and url runs are downloaded inside the staging job: no input
+        # files, so the DAG builds before anything is fetched
         return []
     if run.members:   # a library: every run's local files (same list as before for one run)
         return [path for member in run.members for path in member[1:] if path]
@@ -54,12 +56,13 @@ rule umbrella_stage_reads:
     wildcard_constraints:
         run_id=PE_RUN_PATTERN
     resources:
-        # like the legacy download rules: `--resources get_data=N` caps parallel SRA downloads
-        get_data=lambda wildcards: 1 if umbrella_run(wildcards).source_type == "sra" else 0
+        # like the legacy download rules: `--resources get_data=N` caps parallel
+        # downloads (SRA and url runs)
+        get_data=lambda wildcards: 1 if umbrella_run(wildcards).source_type in REMOTE_SOURCES else 0
     # 4: downloading is network-bound (pilot: 24-59 % of one core); fasterq-dump
     # and pigz use the cores once the reads are local
     threads: 4
-    # SRA downloads fail now and then; a retry starts the run again from scratch
+    # SRA and url downloads fail now and then; a retry starts the run again from scratch
     retries: 2
     params:
         # the restage flag rides in this param: changing the shell text would
@@ -83,12 +86,13 @@ rule umbrella_stage_single:
     wildcard_constraints:
         run_id=SE_RUN_PATTERN
     resources:
-        # like the legacy download rules: `--resources get_data=N` caps parallel SRA downloads
-        get_data=lambda wildcards: 1 if umbrella_run(wildcards).source_type == "sra" else 0
+        # like the legacy download rules: `--resources get_data=N` caps parallel
+        # downloads (SRA and url runs)
+        get_data=lambda wildcards: 1 if umbrella_run(wildcards).source_type in REMOTE_SOURCES else 0
     # 4: downloading is network-bound (pilot: 24-59 % of one core); fasterq-dump
     # and pigz use the cores once the reads are local
     threads: 4
-    # SRA downloads fail now and then; a retry starts the run again from scratch
+    # SRA and url downloads fail now and then; a retry starts the run again from scratch
     retries: 2
     params:
         # the restage flag rides in this param: changing the shell text would

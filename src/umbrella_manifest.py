@@ -6,19 +6,29 @@ import json
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 REQUIRED = ("sample_id", "run_id", "biological_replicate_id", "project_id",
             "batch_id", "group", "source_type", "source_1", "source_2",
             "layout", "strandedness", "reference_id", "include")
 ALLOWED = {
-    "source_type": {"sra", "fastq", "cram", "bam"},
+    "source_type": {"sra", "url", "fastq", "cram", "bam"},
     "layout": {"SE", "PE"},
     "strandedness": {"unstranded", "firststrand", "secondstrand", "auto"},
     "include": {"true", "false"},
 }
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 SRA_ID = re.compile(r"^(?:SRR|ERR|DRR)[0-9]+$")
+# source_type url: FASTQ files (.fastq, .fastq.gz or .fastq.bz2) downloaded by
+# the staging job, like SRA runs; optional columns source_md5_1/source_md5_2
+# hold each file's MD5 (e.g. ENCODE's md5sum), checked after download
+URL_SCHEMES = ("http", "https")
+MD5 = re.compile(r"^[0-9a-f]{32}$")
+MD5_COLUMNS = ("source_md5_1", "source_md5_2")
+# source types downloaded inside the staging job: no local input files, so the
+# DAG is built before anything is fetched
+REMOTE_SOURCES = ("sra", "url")
 # reference_id "auto": the workflow computes it from config umbrella_reference
 AUTO_REFERENCE_ID = "auto"
 # The fields that change what is computed for a run. Everything else in a
@@ -27,6 +37,9 @@ AUTO_REFERENCE_ID = "auto"
 # editing it must never restage, realign or requantify a run.
 RUN_IDENTITY = ("run_id", "source_type", "source_1", "source_2", "layout",
                 "strandedness", "reference_id", "project_id", "batch_id")
+# Added to RUN_IDENTITY for url runs only, so sra/fastq/bam/cram runs hash
+# exactly as they did before url runs existed.
+URL_IDENTITY = MD5_COLUMNS
 
 
 @dataclass(frozen=True)
@@ -48,6 +61,12 @@ class UmbrellaRun:
     # a library of several runs (column library_id): ((run_id, source_1,
     # source_2), ...) in run order, merged at staging; empty for a single run
     members: tuple = ()
+    # url runs: expected MD5 of source_1/source_2 ("" = not checked); for a
+    # library, ";"-joined in member order like source_1
+    source_md5_1: str = ""
+    source_md5_2: str = ""
+    # url libraries: ((md5_1, md5_2), ...) in the order of members
+    member_md5: tuple = ()
 
     @property
     def work_dir(self):
@@ -98,7 +117,8 @@ class UmbrellaManifest:
         Only RUN_IDENTITY counts: relabelling a run or adding metadata columns
         leaves every per-run and per-shard output untouched.
         """
-        payload = [{field: getattr(run, field) for field in RUN_IDENTITY}
+        payload = [{field: getattr(run, field) for field in
+                    RUN_IDENTITY + (URL_IDENTITY if run.source_type == "url" else ())}
                    for run in sorted(runs, key=lambda run: run.run_id)]
         return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
@@ -184,12 +204,18 @@ def group_libraries(runs, libraries):
             if run.sample_id not in samples:
                 samples.append(run.sample_id)
         first = chosen[0]
+        md5 = {}
+        if first.source_type == "url":
+            md5["member_md5"] = tuple((run.source_md5_1, run.source_md5_2) for run in chosen)
+            for field in MD5_COLUMNS:
+                if any(getattr(run, field) for run in chosen):
+                    md5[field] = ";".join(getattr(run, field) for run in chosen)
         units.append(replace(
             first, sample_id=";".join(samples), run_id=key,
             source_1=";".join(run.source_1 for run in chosen),
             source_2=";".join(run.source_2 for run in chosen) if any(run.source_2 for run in chosen) else "",
             include=bool(included), metadata=metadata,
-            members=tuple((run.run_id, run.source_1, run.source_2) for run in chosen)))
+            members=tuple((run.run_id, run.source_1, run.source_2) for run in chosen), **md5))
     ids = [unit.run_id for unit in units]
     if len(ids) != len(set(ids)):
         raise ValueError("library and run IDs collide: {}".format(
@@ -216,6 +242,16 @@ def link_legacy_fastq(staged, destination):
         os.link(staged, destination)
     except OSError:
         shutil.copyfile(staged, destination)
+
+
+def is_url(value):
+    """True for an http(s) URL with a host and no whitespace."""
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return False
+    return (parts.scheme.lower() in URL_SCHEMES and bool(parts.netloc)
+            and not any(character.isspace() for character in value))
 
 
 def load_umbrella_manifest(path):
@@ -261,14 +297,34 @@ def load_umbrella_manifest(path):
                 raise ValueError("manifest line {}: excluded run requires exclusion_reason or reason".format(line_number))
             if values["layout"] == "SE" and values["source_2"]:
                 raise ValueError("manifest line {}: SE cannot have source_2".format(line_number))
-            if values["source_type"] == "fastq":
+            if values["source_type"] in ("fastq", "url"):
                 if values["layout"] == "PE" and not values["source_2"]:
-                    raise ValueError("manifest line {}: PE FASTQ requires source_2".format(line_number))
+                    raise ValueError("manifest line {}: PE {} requires source_2".format(
+                        line_number, "FASTQ" if values["source_type"] == "fastq" else "url"))
             elif values["source_2"]:
-                raise ValueError("manifest line {}: source_2 is only for local PE FASTQ".format(line_number))
+                raise ValueError("manifest line {}: source_2 is only for PE FASTQ or url runs".format(line_number))
+            # kept out of `values`, so manifests without the columns keep their metadata
+            md5 = {key: values.get(key, "").lower() for key in MD5_COLUMNS}
+            for key in MD5_COLUMNS:
+                if not md5[key]:
+                    continue
+                if values["source_type"] != "url":
+                    raise ValueError("manifest line {}: {} is only for source_type url".format(line_number, key))
+                if not MD5.fullmatch(md5[key]):
+                    raise ValueError("manifest line {}: {} must be 32 hexadecimal characters: {}".format(
+                        line_number, key, values[key]))
+            if not values["source_2"] and md5["source_md5_2"]:
+                raise ValueError("manifest line {}: source_md5_2 without source_2".format(line_number))
             if values["source_type"] == "sra":
                 if not SRA_ID.fullmatch(values["source_1"]):
                     raise ValueError("manifest line {}: invalid SRA run accession".format(line_number))
+            elif values["source_type"] == "url":
+                # never resolved as local paths: the staging job downloads them
+                for key in ("source_1", "source_2"):
+                    if values[key] and not is_url(values[key]):
+                        raise ValueError("manifest line {}: {} must be an http(s) URL: {}".format(
+                            line_number, key, values[key]))
+                original_values = dict(values)
             else:
                 original_values = dict(values)
                 for key in ("source_1", "source_2"):
@@ -280,6 +336,7 @@ def load_umbrella_manifest(path):
             if library and not SAFE_ID.fullmatch(library):
                 raise ValueError("manifest line {}: unsafe library_id: {}".format(line_number, library))
             runs.append(UmbrellaRun(*(values[key] for key in REQUIRED[:-1]),
-                                    values["include"] == "true", original_values))
+                                    values["include"] == "true", original_values,
+                                    **md5))
             libraries.append(library)
     return UmbrellaManifest(path, group_libraries(runs, libraries))

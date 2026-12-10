@@ -537,7 +537,8 @@ def run_execution(config_path, source_root, snakemake, arguments, snakefile="Mic
             for row in view["rows"]:
                 row = dict(row)
                 for field in ("source_1", "source_2"):
-                    if row[field] and row["source_type"] != "sra":
+                    # sra accessions and url sources are not local paths
+                    if row[field] and row["source_type"] not in ("sra", "url"):
                         row[field] = str((source_root / row[field]).resolve())
                 writer.writerow(row)
         comparison_path = work / "comparisons.yaml"

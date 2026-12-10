@@ -512,6 +512,33 @@ class UmbrellaNativeQuantificationTests(unittest.TestCase):
         self.assertIn("--gtf umbrella/reference/ref/annotation.rmats.gtf", out)
         self.assertNotIn("--gtf umbrella/reference/ref/annotation.microexons.gtf.gz --od", out)
 
+    def test_url_runs_plan_staging_with_no_input_files_and_a_download_slot(self):
+        # nothing at these URLs exists: the DAG must build without fetching them
+        url = "https://www.encodeproject.org/files/{0}/@@download/{0}.fastq.gz"
+        rows = ["sample_u\tENCFF676PFC\trep_u\tproject\tbatch\tcontrol\turl\t{}\t\tSE\tunstranded\tref\ttrue\t".format(
+                    url.format("ENCFF676PFC")),
+                "GSM_l1\tENCFF001AAA\trep_l\tproject\tbatch\tcase\turl\t{}\t\tSE\tunstranded\tref\ttrue\tLIB_url".format(
+                    url.format("ENCFF001AAA")),
+                "GSM_l2\tENCFF002AAA\trep_l\tproject\tbatch\tcase\turl\t{}\t\tSE\tunstranded\tref\ttrue\tLIB_url".format(
+                    url.format("ENCFF002AAA"))]
+        result = WorkflowSelectionTests.run_quant_dry_run(
+            self, umbrella=True, umbrella_layout="SE", print_shell=True, target="quant_umbrella",
+            umbrella_extra_rows=rows, umbrella_extra_column="library_id")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        out = result.stdout
+        self.assertNotIn("MissingInputException", out)
+        staging = [block for block in out.split("\n\n") if "rule umbrella_stage_single:" in block]
+        for unit in ("ENCFF676PFC", "LIB_url"):
+            block = next((b for b in staging if "/{}/R1.fastq.gz".format(unit) in b), None)
+            self.assertIsNotNone(block, staging)
+            self.assertIn("get_data=1", block)
+            self.assertNotIn("input:", block)
+        # the local FASTQ run declares its file and takes no download slot
+        local = next(b for b in staging if "/run_se/R1.fastq.gz" in b)
+        self.assertRegex(local, r"input: \S+/r1\.fastq\.gz")
+        self.assertIn("get_data=0", local)
+        self.assertNotIn("ENCFF001AAA/", out)
+
     def test_reference_id_auto_is_computed_by_the_workflow(self):
         result = WorkflowSelectionTests.run_quant_dry_run(
             self, umbrella=True, umbrella_prebuilt=False, print_shell=True,
