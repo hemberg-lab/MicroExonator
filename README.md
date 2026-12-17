@@ -4,9 +4,20 @@ MicroExonator is a Snakemake workflow for the de novo discovery and quantificati
 
 ## MicroExonator 2.0.0 (beta)
 
-This branch holds MicroExonator 2.0.0, now in beta. It runs under Python 3 and fixes several quantification problems that affected a sizeable share of microexons: read length handling, microexons without an annotated skipping junction, consecutive microexons, microexons that share a splice site with a longer exon, and junctions with a copy in the genome. It also adds differential inclusion without Whippet and new diagnostic reports. See [What's new](https://microexonator.readthedocs.io/en/latest/whats_new.html) for details.
+This branch holds MicroExonator 2.0.0, now in beta. The main changes are:
 
-Coming from an earlier version: the default confidence filter is now the robustness filter, so bulk RNA-seq runs need a `bulk_samples` file that assigns each sample to a condition. The original Gaussian mixture filter is still available as `filter_method : legacy_mixture`, and needs no `bulk_samples` file.
+- **More accurate PSI values.** Several counting problems that affected a sizeable share of microexons are fixed: reads longer than 100 nt, microexons annotated only as included, consecutive microexons, microexons that share a splice site with a longer exon, and junctions with a copy elsewhere in the genome.
+- **Differential inclusion without Whippet.** MicroExonator now tests for differences between groups of samples itself, so Julia and Whippet are no longer required. Whippet can still be used.
+- **Faster runs.** The slowest quantification steps are about 10 times faster.
+- **New reports** that point out microexons and samples whose results need care.
+- **Python 3**, and more reliable downloads from SRA.
+
+If you have used an earlier version, start from a fresh clone and rerun all your samples, because PSI values from the two versions are not comparable. Two settings need attention:
+
+- Bulk RNA-seq runs now need a `bulk_samples` file that assigns each sample to a condition. It is used by the new default filter for confident microexons. To use the original filter instead, set `filter_method : legacy_mixture`.
+- Differential inclusion uses MicroExonator's own test by default. To use Whippet, set `delta_method : whippet`.
+
+[`Examples/Runs/Template`](Examples/Runs/Template) has a starting configuration with all the input files.
 
 The *Methods in Molecular Biology* protocol corresponds to the `MiMB` branch, which is kept unchanged for reproducibility.
 
@@ -27,7 +38,15 @@ Every other dependency is installed by Snakemake through conda the first time ea
 
 ## Documentation
 
-The full documentation, including input files, configuration, cluster setup and output formats, is at https://microexonator.readthedocs.io.
+While 2.0.0 is in beta, its documentation is in the [`docs/source`](docs/source) folder of this branch:
+
+- [Input files, configuration and cluster setup](docs/source/setup.rst)
+- [Running MicroExonator and output files](docs/source/discovery_and_quantification.rst)
+- [Differential inclusion](docs/source/differential_inclusion_analysis.rst)
+- [All parameters](docs/source/parameters.rst)
+- [Troubleshooting](docs/source/troubleshooting.rst)
+
+The website, https://microexonator.readthedocs.io, still describes the previous version.
 
 ## Citation
 
