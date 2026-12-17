@@ -17,7 +17,7 @@ If you have used an earlier version, start from a fresh clone and rerun all your
 - Bulk RNA-seq runs now need a `bulk_samples` file that assigns each sample to a condition. It is used by the new default filter for confident microexons. To use the original filter instead, set `filter_method : legacy_mixture`.
 - Differential inclusion uses MicroExonator's own test by default. To use Whippet, set `delta_method : whippet`.
 
-[`Examples/Runs/Template`](Examples/Runs/Template) has a starting configuration with all the input files.
+[`Examples/Runs/Template`](Examples/Runs/Template) has a commented starting configuration and example input files. It also shows what to change for paired-end data, or to measure only known microexons without searching for new ones.
 
 The *Methods in Molecular Biology* protocol corresponds to the `MiMB` branch, which is kept unchanged for reproducibility.
 

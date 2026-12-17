@@ -1,24 +1,92 @@
-# A starting point for MicroExonator 2.0.0. Replace the paths with your own;
-# every parameter is described in the documentation (Configuration reference).
+# Starting configuration for MicroExonator 2.0.0.
+# Copy the files in this folder to your MicroExonator/ folder and edit them.
+# Lines starting with # are comments: remove the # to turn an option on.
+# Every parameter is described in docs/source/parameters.rst.
 
-Genome_fasta : /path/to/genome.fa
-Gene_anontation_bed12 : /path/to/annotation.bed12
-Gene_anontation_GTF : /path/to/annotation.gtf
-GT_AG_U2_5 : /path/to/GT_AG_U2_5.good.matrix
-GT_AG_U2_3 : /path/to/GT_AG_U2_3.good.matrix
-conservation_bigwig : /path/to/conservation.bw
+
+# ---- Genome and annotation (required) ----
+# Use a genome and an annotation from the same source and version.
+
 working_directory : /path/to/MicroExonator/
-ME_DB : /path/to/known_microexons.bed12
-ME_len : 30
-max_read_len : 150
-min_number_files_detected : 2
-min_reads_PSI : 5
+Genome_fasta : /path/to/genome.fa
+Gene_anontation_GTF : /path/to/annotation.gtf
 
-# Confidence filter: robustness (default), with one condition per sample
+# If you only have a BED12 annotation, use this line instead of the GTF:
+# Gene_anontation_bed12 : /path/to/annotation.bed12
+
+
+# ---- Samples (required) ----
+# List your FASTQ files in local_samples.tsv, or SRA runs in
+# NCBI_accession_list.txt. bulk_samples gives the condition of each sample.
+
 bulk_samples : bulk_samples.tsv
-filter_method : robustness
-min_detected_samples : 1
 
-# Differential inclusion without Whippet
-delta_method : microexonator
+# Paired-end FASTQ files: list both files of each sample in local_samples.tsv
+# with different names, then pair the names in paired_samples.tsv (two columns,
+# no header; there is an example in this folder). Use only the first name in
+# bulk_samples.tsv and whippet_delta.yaml.
+# SRA runs do not need this: their two files are joined automatically.
+# paired_samples : paired_samples.tsv
+
+
+# ---- Known microexons (optional) ----
+# Microexons to measure in addition to the annotated ones, for example from VastDB.
+
+# ME_DB : /path/to/known_microexons.bed12
+
+
+# ---- Discovery of new microexons ----
+# By default, MicroExonator searches your samples for new microexons.
+# A new microexon must be found in at least this many samples. We recommend 2
+# for single-end data and 3 for paired-end data.
+
+min_number_files_detected : 2
+
+# To skip the search and measure only annotated microexons and those in ME_DB
+# (faster), uncomment both lines:
+# skip_discovery : T
+# only_db : T
+
+
+# ---- Splice-site scores ----
+# Used to score candidate microexons. With NA, they are calculated from your
+# annotation, which works for any species. Keep both lines: do not delete them.
+
+GT_AG_U2_5 : NA
+GT_AG_U2_3 : NA
+
+# Ready-made files are included for human and mouse. To use them, replace the
+# two lines above with one of these pairs:
+# Human:
+# GT_AG_U2_5 : PWM/Human/hg19_GT_AG_U2_5.good.matrix
+# GT_AG_U2_3 : PWM/Human/hg19_GT_AG_U2_3.good.matrix
+# Mouse:
+# GT_AG_U2_5 : PWM/Mouse/mm10_GT_AG_U2_5.good.matrix
+# GT_AG_U2_3 : PWM/Mouse/mm10_GT_AG_U2_3.good.matrix
+
+
+# ---- Conservation ----
+# A bigWig file of conservation scores (phyloP or phastCons) helps to keep
+# conserved candidates. NA means it is not used. Do not delete this line.
+
+conservation_bigwig : NA
+
+
+# ---- Quantification ----
+# The defaults suit most data sets.
+
+ME_len : 30            # longest microexon, in nt
+max_read_len : 150     # longer reads are trimmed to this length
+min_reads_PSI : 5      # reads needed to report a PSI value
+
+
+# ---- Differences between conditions (optional) ----
+# Comparisons are listed in whippet_delta.yaml. The test is MicroExonator's own,
+# so Whippet is not needed. Run it with the target differential_inclusion.
+
 whippet_delta : whippet_delta.yaml
+
+# To use Whippet instead, install it and uncomment these lines:
+# delta_method : whippet
+# whippet_bin_folder : /path/to/Whippet.jl/bin
+# julia : /path/to/julia
