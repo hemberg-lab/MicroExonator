@@ -1,103 +1,44 @@
-# Starting configuration for MicroExonator 2.0.0.
-# Copy the files in this folder to your MicroExonator/ folder and edit them.
-# Lines starting with # are comments: remove the # to turn an option on.
-# Every parameter is described in docs/source/parameters.rst.
+# MicroExonator 2.0.0 starting configuration.
+# Remove the # to turn an option on. All parameters: docs/source/parameters.rst
 
-
-# ---- Genome and annotation (required) ----
-# Use a genome and an annotation from the same source and version.
-
-working_directory : /path/to/MicroExonator/
+# ---- Genome and annotation ----
 Genome_fasta : /path/to/genome.fa
 Gene_anontation_GTF : /path/to/annotation.gtf
+# Gene_anontation_bed12 : /path/to/annotation.bed12   # instead of the GTF
 
-# If you only have a BED12 annotation, use this line instead of the GTF:
-# Gene_anontation_bed12 : /path/to/annotation.bed12
+# ---- Samples ----
+# FASTQ files go in local_samples.tsv, SRA runs in NCBI_accession_list.txt
+bulk_samples : bulk_samples.tsv          # condition of each sample
+# paired_samples : paired_samples.tsv    # paired-end FASTQ files only (not SRA runs);
+# use the first name of each pair in bulk_samples.tsv and whippet_delta.yaml
 
+# ---- Microexons ----
+# ME_DB : /path/to/known_microexons.bed12   # known microexons to add, e.g. from VastDB
+min_number_files_detected : 2               # samples needed to keep a new microexon
 
-# ---- Samples (required) ----
-# List your FASTQ files in local_samples.tsv, or SRA runs in
-# NCBI_accession_list.txt. bulk_samples gives the condition of each sample.
-
-bulk_samples : bulk_samples.tsv
-
-# Paired-end FASTQ files: list both files of each sample in local_samples.tsv
-# with different names, then pair the names in paired_samples.tsv (two columns,
-# no header; there is an example in this folder). Use only the first name in
-# bulk_samples.tsv and whippet_delta.yaml.
-# SRA runs do not need this: their two files are joined automatically.
-# paired_samples : paired_samples.tsv
-
-
-# ---- Known microexons (optional) ----
-# Microexons to measure in addition to the annotated ones, for example from VastDB.
-
-# ME_DB : /path/to/known_microexons.bed12
-
-
-# ---- Discovery of new microexons ----
-# By default, MicroExonator searches your samples for new microexons.
-# A new microexon must be found in at least this many samples. We recommend 2
-# for single-end data and 3 for paired-end data.
-
-min_number_files_detected : 2
-
-# To skip the search and measure only annotated microexons and those in ME_DB
-# (faster), uncomment both lines:
+# To measure only known microexons, turn on both:
 # skip_discovery : T
 # only_db : T
 
-
-# ---- Splice-site scores ----
-# Used to score candidate microexons. With NA, they are calculated from your
-# annotation, which works for any species. Keep both lines: do not delete them.
-
+# ---- Splice sites and conservation ----
+# NA: splice-site scores are built from your annotation.
+# Ready-made files for human and mouse:
+#   PWM/Human/hg19_GT_AG_U2_5.good.matrix   PWM/Human/hg19_GT_AG_U2_3.good.matrix
+#   PWM/Mouse/mm10_GT_AG_U2_5.good.matrix   PWM/Mouse/mm10_GT_AG_U2_3.good.matrix
 GT_AG_U2_5 : NA
 GT_AG_U2_3 : NA
-
-# Ready-made files are included for human and mouse. To use them, replace the
-# two lines above with one of these pairs:
-# Human:
-# GT_AG_U2_5 : PWM/Human/hg19_GT_AG_U2_5.good.matrix
-# GT_AG_U2_3 : PWM/Human/hg19_GT_AG_U2_3.good.matrix
-# Mouse:
-# GT_AG_U2_5 : PWM/Mouse/mm10_GT_AG_U2_5.good.matrix
-# GT_AG_U2_3 : PWM/Mouse/mm10_GT_AG_U2_3.good.matrix
-
-
-# ---- Conservation ----
-# A bigWig file of conservation scores (phyloP or phastCons) helps to keep
-# conserved candidates. NA means it is not used. Do not delete this line.
-
-conservation_bigwig : NA
-
+conservation_bigwig : NA    # NA: not used
 
 # ---- Quantification ----
-# The defaults suit most data sets.
+ME_len : 30            # longest microexon (nt)
+max_read_len : 150     # longer reads are trimmed
+min_reads_PSI : 5      # reads needed to report a PSI
 
-ME_len : 30            # longest microexon, in nt
-max_read_len : 150     # longer reads are trimmed to this length
-min_reads_PSI : 5      # reads needed to report a PSI value
+# ---- Differences between conditions ----
+whippet_delta : whippet_delta.yaml    # list of comparisons
+delta_microexons : robust             # robust: confidently detected; all: every one with enough reads
 
-
-# ---- Differences between conditions (optional) ----
-# Comparisons are listed in whippet_delta.yaml. The test is MicroExonator's own,
-# so Whippet is not needed. Run it with the target differential_inclusion.
-
-whippet_delta : whippet_delta.yaml
-
-# Which microexons to test:
-#   robust : only those detected with confidence in at least one condition.
-#            Best when searching for new microexons, as it leaves out weak candidates.
-#   all    : every microexon with enough reads. Best when measuring only known
-#            microexons (skip_discovery and only_db, above), or to test the same
-#            list in every data set.
-# This does not change the PSI values, only which microexons are tested.
-
-delta_microexons : robust
-
-# To use Whippet instead, install it, keep delta_microexons : robust, and
-# uncomment these lines:
+# To use Whippet instead of MicroExonator's own test:
 # delta_method : whippet
 # whippet_bin_folder : /path/to/Whippet.jl/bin
 # julia : /path/to/julia
