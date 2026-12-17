@@ -58,6 +58,8 @@ Differential inclusion without Whippet
 
 ``differential_inclusion`` now tests microexons with MicroExonator's own PSI and read counts. It applies Whippet's statistical model, so Julia and Whippet do not need to be installed. Given the same input, its ``DeltaPsi`` for microexons stayed within 0.03 of Whippet's in the datasets compared.
 
+By default, only microexons that pass the confidence filter are tested. Set ``delta_microexons : all`` to test every microexon with enough reads (see :ref:`delta_microexons`).
+
 Whippet remains the choice for testing other types of splicing events: set ``delta_method : whippet``. To run Whippet on the annotation alone, ``downstream_only : T`` is now enough. See :doc:`differential_inclusion_analysis`.
 
 New reports

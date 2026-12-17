@@ -371,6 +371,29 @@ class DeltaMethodTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("downstream_only skips the quantification", result.stdout)
 
+    def test_delta_tests_the_filtered_microexons_by_default(self):
+        for extra in ((), ("delta_microexons: robust",)):
+            result = self.delta_dry_run(*extra)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn("--microexons Report/out.robustly_detected.txt", result.stdout)
+            self.assertNotIn("src/all_microexons.py", result.stdout)
+
+    def test_delta_can_test_all_quantified_microexons(self):
+        result = self.delta_dry_run("delta_microexons: all")
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("src/all_microexons.py Round2/TOTAL.ME_centric.txt", result.stdout)
+        self.assertIn("--microexons Report/out.all_quantified.txt", result.stdout)
+
+    def test_invalid_delta_microexons_settings_are_rejected(self):
+        unknown = self.delta_dry_run("delta_microexons: some")
+        whippet = self.delta_dry_run("delta_microexons: all", "delta_method: whippet",
+                                     "whippet_bin_folder: /opt/whippet/bin", "julia: julia")
+
+        for result, message in ((unknown, 'must be "robust" or "all"'), (whippet, "works only with")):
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn(message, result.stdout)
+
     def test_unknown_delta_method_is_rejected(self):
         result = self.delta_dry_run("delta_method: rmats")
 

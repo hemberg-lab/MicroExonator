@@ -184,6 +184,9 @@ Differential inclusion without Whippet
    * - ``delta_method``
      - microexonator
      - ``microexonator`` tests microexons with MicroExonator's own counts and needs no Whippet installation; ``whippet`` runs Whippet (see :doc:`differential_inclusion_analysis`).
+   * - ``delta_microexons``
+     - robust
+     - Which microexons are tested. ``robust`` tests those that pass the confidence filter (``filter_method``); ``all`` tests every microexon with enough reads. See :ref:`delta_microexons`.
    * - ``delta_min_reads``
      - 5
      - Minimum corrected reads (inclusion plus exclusion) for a sample to be used.

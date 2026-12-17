@@ -20,6 +20,21 @@ By default (``delta_method : microexonator``), MicroExonator tests differential 
 
 Only ``whippet_delta`` (the comparisons YAML file, described below) is required; ``whippet_bin_folder`` and ``julia`` can be left out. Results are written to ``Delta/{comparison_ID}.diff.ME.microexons``, with the same columns as the Whippet route plus the number of samples and reads used in each group. Whippet-specific columns (``Node``, ``Complexity``, ``Entropy``) are ``NA``.
 
+.. _delta_microexons:
+
+Which microexons are tested
+---------------------------
+
+``delta_microexons`` sets which microexons are tested:
+
+* ``robust`` (default) tests the microexons that pass the confidence filter. With the default filter, a microexon needs both of these in at least one condition: a PSI whose 95% confidence interval starts at 0.1 or higher in more than half of the samples where it could be measured, and at least 3 reads in total that span the whole microexon. Microexons that are mostly skipped in every condition are therefore not tested. It is the better choice when MicroExonator searches for new microexons, because it leaves out weak candidates.
+* ``all`` tests every microexon with enough reads (``delta_min_reads``). It is useful when only known microexons are measured (``skip_discovery : T`` and ``only_db : T``), or to test the same list of microexons in every data set. With discovery on, the results also include unfiltered new candidates, so interpret those with care.
+
+Both settings give the same ``DeltaPsi`` and ``Probability`` for a microexon they both test. The setting does not change how reads are counted.
+
+Differences from the Whippet route
+----------------------------------
+
 Compared with the Whippet route, a microexon is only tested with samples where MicroExonator measured it. The Whippet route keeps Whippet's own PSI for samples without a MicroExonator PSI, and weighs every sample by Whippet's read count for the node.
 
 Install

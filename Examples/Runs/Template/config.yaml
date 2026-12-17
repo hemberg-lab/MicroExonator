@@ -86,7 +86,18 @@ min_reads_PSI : 5      # reads needed to report a PSI value
 
 whippet_delta : whippet_delta.yaml
 
-# To use Whippet instead, install it and uncomment these lines:
+# Which microexons to test:
+#   robust : only those detected with confidence in at least one condition.
+#            Best when searching for new microexons, as it leaves out weak candidates.
+#   all    : every microexon with enough reads. Best when measuring only known
+#            microexons (skip_discovery and only_db, above), or to test the same
+#            list in every data set.
+# This does not change the PSI values, only which microexons are tested.
+
+delta_microexons : robust
+
+# To use Whippet instead, install it, keep delta_microexons : robust, and
+# uncomment these lines:
 # delta_method : whippet
 # whippet_bin_folder : /path/to/Whippet.jl/bin
 # julia : /path/to/julia

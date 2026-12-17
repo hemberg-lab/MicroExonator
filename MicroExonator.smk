@@ -293,6 +293,14 @@ else:
 if DELTA_METHOD not in ("whippet", "microexonator"):
    raise WorkflowError('delta_method must be "whippet" or "microexonator", not "{}"'.format(config["delta_method"]))
 
+# delta_microexons: which microexons MicroExonator's own delta tests, those
+# that pass the confidence filter ("robust") or every quantified one ("all")
+DELTA_MICROEXONS = str(config.get("delta_microexons", "robust")).lower()
+if DELTA_MICROEXONS not in ("robust", "all"):
+   raise WorkflowError('delta_microexons must be "robust" or "all", not "{}"'.format(config["delta_microexons"]))
+if DELTA_MICROEXONS == "all" and DELTA_METHOD == "whippet":
+   raise WorkflowError('delta_microexons : all works only with delta_method "microexonator"')
+
 if "whippet_delta" in config:
    with open(config["whippet_delta"], 'r') as stream:
       whippet_delta = yaml.safe_load(stream)

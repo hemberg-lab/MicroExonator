@@ -15,11 +15,24 @@ rule differential_inclusion:
         expand("Delta/{comparison_name}.diff.ME.microexons", comparison_name=comparison_names)
 
 
+# delta_microexons : all tests every microexon with enough reads, not only those
+# that pass the confidence filter.
+rule all_quantified_microexons:
+    input:
+        "Round2/TOTAL.ME_centric.txt"
+    output:
+        "Report/out.all_quantified.txt"
+    conda:
+        "../envs/core.yaml"
+    shell:
+        "python3 src/all_microexons.py {input} > {output}"
+
+
 rule microexonator_delta:
     input:
         A = lambda wildcards : delta_group_tables(wildcards.comparison_name, "A"),
         B = lambda wildcards : delta_group_tables(wildcards.comparison_name, "B"),
-        microexons = FILTERED_ME_OUTPUT
+        microexons = "Report/out.all_quantified.txt" if DELTA_MICROEXONS == "all" else FILTERED_ME_OUTPUT
     output:
         "Delta/{comparison_name}.diff.ME.microexons"
     params:
