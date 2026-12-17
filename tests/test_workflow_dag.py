@@ -122,7 +122,6 @@ class WorkflowSelectionTests(unittest.TestCase):
                 handle.write("GT_AG_U2_3: u2_3.matrix\n")
                 handle.write("conservation_bigwig: conservation.bw\n")
                 handle.write("ME_DB: microexons.bed12\n")
-                handle.write("working_directory: {}/\n".format(temp_dir))
                 if not single_cell and include_bulk_manifest:
                     handle.write("bulk_samples: bulk_samples.tsv\n")
                 if clusters is not None:
@@ -169,6 +168,11 @@ class WorkflowSelectionTests(unittest.TestCase):
         self.assertNotIn("Report/out.high_quality.txt", result.stdout)
         self.assertIn("Report/ME_junction_genomic_copies.txt", result.stdout)
         self.assertIn("Report/read_lengths.tsv", result.stdout)
+
+    def test_configurations_with_the_old_working_directory_key_still_run(self):
+        result = self.run_quant_dry_run(extra_config=("working_directory: /old/path/",))
+
+        self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_legacy_quant_runs_mixture_preflight(self):
         result = self.run_quant_dry_run(filter_method="legacy_mixture")

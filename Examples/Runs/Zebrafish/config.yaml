@@ -5,7 +5,6 @@ GT_AG_U2_3 : /path/to/danRer11_GT_AG_U2_3.good.matrix
 conservation_bigwig : NA
 ME_len : 30
 filter_method : legacy_mixture
-working_directory : /path/to/MicroExonator/
 ME_DB : /path/to/VastDb.bed12
 Optimize_hard_drive : F
 min_number_files_detected : 2

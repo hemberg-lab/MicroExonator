@@ -98,6 +98,7 @@ Configuration and examples
 
 * ``Examples/Runs/Template`` is a starting configuration for 2.0.0, and the other examples have been updated.
 * ``Examples/Cluster_config`` has a new PBS example, with resources measured on human data, and a corrected LSF example.
+* ``working_directory`` is no longer needed; configurations that still have it keep working.
 * Outdated configuration keys are reported at start-up in a single ``Note:`` line.
 * The experimental Google Cloud Storage input (``google_path``) has been removed.
 * MicroExonator is distributed under the MIT licence (see :doc:`licence`).

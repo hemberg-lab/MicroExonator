@@ -243,7 +243,6 @@ rule Output:
         ME_matches_file = "Round2/TOTAL.ME_centric.ME_matches.txt",
         legacy_validation = "Report/.legacy_mixture_input.valid"
     params:
-        wd = config["working_directory"],
         min_number_files_detected = config["min_number_files_detected"],
         skip_mixture = "False",
         legacy_failure_message = LEGACY_MIXTURE_FAILURE,
@@ -261,8 +260,6 @@ rule Output:
     script:
         "../src/final_filters3.R"
 
-#    shell:
-#        '''R -e  'rmarkdown::render("src/final_filters2.Rmd",params = list(ME_table="{params.wd}{input[0]}", ME_coverage="{params.wd}{input[1]}", ME_matches_file="{params.wd}{input[2]}", out_filtered_ME="{params.wd}{output[0]}", out_low_scored_ME="{params.wd}{output[1]}", out_shorter_than_3_ME="{params.wd}{output[2]}", min_number_files_detected={params.min_number_files_detected}, out_filtered_ME_cov="{params.wd}{output[4]}" ), output_file="{params.wd}{output[3]}")' 2> {log} '''
 
 
 rule high_confident_filters:

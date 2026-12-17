@@ -5,7 +5,6 @@ GT_AG_U2_3 : /path/to/hg19_GT_AG_U2_3.good.matrix
 conservation_bigwig : /path/to/hg19.100way.phyloP100way.bw
 ME_len : 30
 filter_method : legacy_mixture
-working_directory : /path/to/MicroExonator/
 ME_DB : /path/to/hg19.VastDb.bed12
 Optimize_hard_drive : T
 min_number_files_detected : 2

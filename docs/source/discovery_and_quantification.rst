@@ -23,7 +23,6 @@ These parameters are needed for every run, even when only downstream modules are
     GT_AG_U2_5 : /path/to/GT_AG_U2_5.good.matrix
     GT_AG_U2_3 : /path/to/GT_AG_U2_3.good.matrix
     conservation_bigwig : /path/to/conservation.bw
-    working_directory : /path/to/MicroExonator/
     ME_len : 30
     max_read_len : 150
     min_number_files_detected : 3
@@ -33,7 +32,6 @@ These parameters are needed for every run, even when only downstream modules are
 * ``Gene_anontation_bed12`` (or ``Gene_anontation_GTF``): the transcript annotation. BED12 files can be exported from the `UCSC Table Browser <http://genome.ucsc.edu/cgi-bin/hgTables>`_. The genome and the annotation must come from the same source, so that every annotated chromosome exists in the genome.
 * ``GT_AG_U2_5`` and ``GT_AG_U2_3``: splice-site position weight matrices, for example from `SpliceRack <http://katahdin.cshl.edu/splice/>`_. Human and mouse examples are in the ``PWM/`` folder. With ``NA``, MicroExonator builds them from annotated splice sites.
 * ``conservation_bigwig``: genome-wide phyloP or PhastCons scores, available from the `UCSC Genome Browser <http://hgdownload.cse.ucsc.edu/downloads.html>`_ for many species, or ``NA``.
-* ``working_directory``: the path of the cloned ``MicroExonator/`` folder.
 * ``ME_len``: maximum microexon length (default 30).
 * ``max_read_len``: tag flank length and read trimming length (default 150). Set it to the length of the longest reads in your data; see :ref:`read_length`.
 * ``min_number_files_detected``: the number of samples in which a putative novel microexon must be found during discovery. At least 2 is recommended for single-end data and 3 when paired-end files are present.

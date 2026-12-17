@@ -19,8 +19,6 @@ Required
      - Multi-FASTA file with the genome sequence.
    * - ``Gene_anontation_bed12`` or ``Gene_anontation_GTF``
      - Transcript annotation, either as a 12-column BED file or as a GTF with gene, transcript and exon features (for example from GENCODE or Ensembl). At least one is required; the GTF is also needed for the Whippet modules.
-   * - ``working_directory``
-     - Path to the cloned ``MicroExonator/`` folder.
    * - ``min_number_files_detected``
      - Minimum number of samples in which a putative novel microexon must be found during discovery to be kept for quantification. We recommend at least 2 for single-end data and 3 when paired-end files are present.
    * - ``bulk_samples``

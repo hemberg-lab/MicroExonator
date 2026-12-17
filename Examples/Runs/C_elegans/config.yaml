@@ -3,7 +3,6 @@ Gene_anontation_bed12 : /path/to/ce11.Ensembl.genes.bed12.Ensembl
 GT_AG_U2_5 : NA
 GT_AG_U2_3 : NA
 conservation_bigwig : NA
-working_directory : /path/to/MicroExonator/
 ME_DB : /path/to/empty_DB
 ME_len : 30
 filter_method : legacy_mixture

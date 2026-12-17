@@ -379,7 +379,6 @@ if str2bool(config.get("Only_snakepool", False)):
         input:
             repeat_diffs
         params:
-            wd = config["working_directory"],
             ct = config.get("cdf_t", 0.8), 
             mr = config.get("min_rep", 25), 
             mm = config.get("min_p_mean", 0.9), 
@@ -401,7 +400,6 @@ else:
         input:
             repeat_diffs
         params:
-            wd = config["working_directory"],
             ct = config.get("cdf_t", 0.8), 
             mr = config.get("min_rep", 25), 
             mm = config.get("min_p_mean", 0.9), 
