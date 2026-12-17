@@ -39,6 +39,7 @@
 
     "bowtie_genome_index" :
     {
+        "nCPUs"     : 8,
         "memory"    : 30000,
         "resources" : "\"select[mem>30000] rusage[mem=30000] span[hosts=1]\""
     },

@@ -131,7 +131,7 @@ These values come from runs on the human genome (hg38) with 14 to 40 million fra
      - default
      -
    * - bowtie_genome_index
-     - default
+     - 8
      - 30
      - for the human genome
    * - bowtie_to_genome
