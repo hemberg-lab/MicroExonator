@@ -39,21 +39,17 @@ if os.path.isfile('./NCBI_accession_list.txt'):
             DATA.add(RUN)
 
             file_name = "download/" + RUN + ".download.sh"
-            command = "fastq-dump.2.11.0 --split-files -O FASTQ --gzip --defline-qual '+'"
 
             if len(glob.glob(file_name))==0: #Check if the file is there, as if this file is overwriten everything will start from scratch
 
-                download_file =  open(file_name, "w")
+                # prefetch + fasterq-dump (sra-tools 3); paired-end mates are joined
+                # with _1/_2 read-name suffixes. See src/download_sra.py. The
+                # download rules pass their thread count as $1.
+                with open(file_name, "w") as download_file:
+                    download_file.write("#!/bin/bash" + "\n")
+                    download_file.write("set -euo pipefail" + "\n")
+                    download_file.write('python3 src/download_sra.py ' + RUN + ' FASTQ "${1:-1}"' + "\n")
 
-                download_file.write("#!/bin/bash" + "\n")
-                download_file.write('srr="' + RUN + '"' + "\n" )
-                download_file.write(command + " " + RUN + "\n")
-                download_file.write( "numLines=$(fastq-dump.2.11.0 -X 1 -Z --split-spot $srr | wc -l)" + "\n")
-                # Mates get _1 and _2 name suffixes, so the two reads of a fragment stay distinct.
-                download_file.write( "if [ $numLines -eq 8 ]; then bash src/concat_mates.sh FASTQ/${srr}_1.fastq.gz FASTQ/${srr}_2.fastq.gz FASTQ/$srr.fastq.gz && rm FASTQ/${srr}_1.fastq.gz FASTQ/${srr}_2.fastq.gz; fi"  + "\n")
-                download_file.write( "if [ -f FASTQ/${srr}_1.fastq.gz ]; then mv FASTQ/${srr}_1.fastq.gz FASTQ/${srr}.fastq.gz ; elif [ -f FASTQ/${srr}_2.fastq.gz ]; then mv FASTQ/${srr}_2.fastq.gz FASTQ/${srr}.fastq.gz; fi"  + "\n")
-
-#                download_file.write("gzip FASTQ/${srr}.fastq" + "\n")
                 
 
 if os.path.isfile("./local_samples.tsv"):
@@ -79,6 +75,7 @@ if os.path.isfile("./local_samples.tsv"):
                     download_file =  open(file_name, "w")
 
                     download_file.write("#!/bin/bash" + "\n")
+                    download_file.write("set -euo pipefail" + "\n")
                     download_file.write("bash src/stage_local_fastq.sh " + row["path"] +  " FASTQ/" + row["sample"]  + ".fastq.gz" + "\n")
 
                 else:
@@ -102,6 +99,7 @@ if os.path.isfile("./sample_url.tsv"):
                 download_file =  open(file_name, "w")
 
                 download_file.write("#!/bin/bash" + "\n")
+                download_file.write("set -euo pipefail" + "\n")
                 download_file.write("wget -r " + row["url"] +  " -O FASTQ/" + row["sample"]  + ".fastq.gz" + "\n")
                 #download_file.write("gzip -d FASTQ/" + row["sample"]  + ".fastq.gz" + "\n")
 

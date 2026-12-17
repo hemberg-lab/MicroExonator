@@ -8,11 +8,13 @@ if str2bool(config.get("Keep_fastq_gz", False)):
             sample = "[^/]+"
         resources:
             get_data = 1
+        threads: 4
+        retries: 2
         conda:
             "../envs/download.yaml"
         priority: 1
         shell:
-            "bash {input}"
+            "bash {input} {threads}"
 
 else:
     rule download_fastq:
@@ -24,11 +26,13 @@ else:
             sample = "[^/]+"
         resources:
             get_data = 1
+        threads: 4
+        retries: 2
         conda:
             "../envs/download.yaml"
         priority: 1
         shell:
-            "bash {input}"
+            "bash {input} {threads}"
 
 rule unzip:
    input:

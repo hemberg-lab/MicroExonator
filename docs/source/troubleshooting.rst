@@ -40,7 +40,7 @@ Some FASTQ files break individual tools. Local files listed in ``local_samples.t
 * Bowtie crashes, or SAM files are broken, when read names contain tabs or characters outside ASCII.
 * Biopython stops with ``Sequence and quality captions differ`` when the ``+`` line repeats a read name that does not match the header.
 
-Files copied by an older version keep their ``download/{sample}.download.sh`` script; delete the script and the sample's file in ``FASTQ/`` to copy it again with these fixes. For files where some reads have a quality string of a different length than their sequence, list the samples in ``validate_fastq_list`` (see :doc:`parameters`) so that those reads are dropped.
+Files copied or downloaded by an older version keep their ``download/{sample}.download.sh`` script; delete the script and the sample's file in ``FASTQ/`` to copy it again with these fixes. This also applies to SRA runs: scripts written before 2.0.0 call ``fastq-dump.2.11.0``, which the current download environment no longer provides. For files where some reads have a quality string of a different length than their sequence, list the samples in ``validate_fastq_list`` (see :doc:`parameters`) so that those reads are dropped.
 
 Unexpected read lengths
 =======================

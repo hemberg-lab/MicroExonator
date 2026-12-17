@@ -41,7 +41,9 @@ One SRA run accession per line, with no header:
     SRR1805815
     SRR1805816
 
-The run accession becomes the sample name. For paired-end runs both mates are downloaded and joined into one FASTQ file, and each mate is then treated as a separate read. To report paired-end data from local files as a single sample, see ``paired_samples`` in :doc:`parameters`.
+The run accession becomes the sample name. Runs are downloaded with ``prefetch`` and converted with ``fasterq-dump`` (sra-tools 3, installed by Snakemake), and single-end or paired-end layout is detected automatically. For paired-end runs both mates are joined into one FASTQ file, and each mate is then treated as a separate read; spots with only one mate are left out. To report paired-end data from local files as a single sample, see ``paired_samples`` in :doc:`parameters`.
+
+A failed download stops the job with an error naming the accession, and Snakemake retries it twice before giving up. ``--resources get_data=N`` limits how many downloads run at once.
 
 By default, downloaded or copied FASTQ files are kept only while they are needed (see ``Keep_fastq_gz`` and ``Optimize_hard_drive`` in :doc:`parameters`).
 

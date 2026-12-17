@@ -51,10 +51,22 @@ class ConcatMatesTests(unittest.TestCase):
         records = self.run_script([("SRR1.1/1", "ACGT")], [("SRR1.1/2", "TTTT")])
         self.assertEqual([r[0] for r in records], ["@SRR1.1/1_1", "@SRR1.1/2_2"])
 
-    def test_sra_download_script_uses_it(self):
+    def test_sra_download_uses_it(self):
         init = (REPOSITORY / "rules" / "init.smk").read_text()
-        self.assertIn("bash src/concat_mates.sh FASTQ/${srr}_1.fastq.gz FASTQ/${srr}_2.fastq.gz", init)
+        self.assertIn("src/download_sra.py", init)
         self.assertNotIn("then cat FASTQ/${srr}_1.fastq.gz", init)
+        self.assertIn("concat_mates.sh", (REPOSITORY / "src" / "download_sra.py").read_text())
+
+    def test_plain_mates_are_accepted(self):
+        # fasterq-dump writes uncompressed FASTQ
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            (tmp / "r_1.fastq").write_text("@SRR1.1 1\nACGT\n+SRR1.1 1\nFFFF\n")
+            (tmp / "r_2.fastq").write_text("@SRR1.1 1\nTTTT\n+SRR1.1 1\nFFFF\n")
+            subprocess.run(["bash", str(SCRIPT), str(tmp / "r_1.fastq"), str(tmp / "r_2.fastq"),
+                            str(tmp / "r.fastq.gz")], check=True)
+            self.assertEqual(read_fastq(tmp / "r.fastq.gz"),
+                             [("@SRR1.1_1 1", "ACGT", "FFFF"), ("@SRR1.1_2 1", "TTTT", "FFFF")])
 
     def test_pigz_branch_gives_the_same_suffixed_reads(self):
         with tempfile.TemporaryDirectory() as tmp:

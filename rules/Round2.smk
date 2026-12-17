@@ -280,11 +280,13 @@ rule download_fastq2:
     priority: -10
     resources:
         get_data = 1
+    threads: 4
+    retries: 2
     conda:
         "../envs/download.yaml"
     shell:
         "if [ -f {params.first_copy} ]; then cp {params.first_copy} {output}; "
-        "else bash {input.script} && mv {params.first_copy} {output}; fi"
+        "else bash {input.script} {threads} && mv {params.first_copy} {output}; fi"
 
 
 rule Round2_bowtie_to_tags:

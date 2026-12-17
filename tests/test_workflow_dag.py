@@ -31,6 +31,7 @@ class WorkflowSelectionTests(unittest.TestCase):
         run_metadata=None,
         annotation_gtf=True,
         validate_samples=(),
+        sra_accessions=(),
     ):
         snakemake = find_snakemake()
         if not snakemake:
@@ -74,6 +75,11 @@ class WorkflowSelectionTests(unittest.TestCase):
                 with open(os.path.join(temp_dir, "bulk_samples.tsv"), "w") as handle:
                     handle.write("sample\tcondition\n")
                     handle.write("sample_a\tcontrol\n")
+                    for accession in sra_accessions:
+                        handle.write("{}\tcontrol\n".format(accession))
+            if sra_accessions:
+                with open(os.path.join(temp_dir, "NCBI_accession_list.txt"), "w") as handle:
+                    handle.write("".join(accession + "\n" for accession in sra_accessions))
             if clusters is not None:
                 with open(os.path.join(temp_dir, "clusters.tsv"), "w") as handle:
                     cell_column = "cell" if explicit_cluster_columns else "sample"
@@ -147,6 +153,11 @@ class WorkflowSelectionTests(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
             )
+            download_dir = os.path.join(temp_dir, "download")
+            result.download_scripts = {
+                name: open(os.path.join(download_dir, name)).read()
+                for name in os.listdir(download_dir)
+            } if os.path.isdir(download_dir) else {}
 
         return result
 
@@ -256,6 +267,21 @@ class FastqCopyTests(unittest.TestCase):
             block = out.split("rule {}:".format(rule), 1)[1].split("\n\n", 1)[0]
             self.assertIn("FASTQ/round2/sample_a.fastq.gz", block, rule)
         self.assertEqual(out.count("rule download_fastq:"), 1, out[-3000:])
+
+    def test_sra_runs_are_downloaded_by_a_script_that_stops_on_errors(self):
+        result = WorkflowSelectionTests.run_quant_dry_run(
+            self, sra_accessions=("SRR0000001",), print_shell=True)
+        self.assertEqual(result.returncode, 0, result.stdout[-3000:])
+        # the rule passes its thread count (capped by -j 1 in this dry run)
+        self.assertRegex(result.stdout, r"bash download/SRR0000001\.download\.sh \d+")
+        script = result.download_scripts["SRR0000001.download.sh"]
+        self.assertEqual(script.splitlines(), [
+            "#!/bin/bash",
+            "set -euo pipefail",
+            'python3 src/download_sra.py SRR0000001 FASTQ "${1:-1}"',
+        ])
+        self.assertTrue(result.download_scripts["sample_a.download.sh"].startswith(
+            "#!/bin/bash\nset -euo pipefail\n"))
 
     def test_validated_copies_have_a_producing_rule(self):
         for extra, validated in ((("validate_fastq_list: validate.txt",), "FASTQ/valid/sample_a.valid.fastq.gz"),

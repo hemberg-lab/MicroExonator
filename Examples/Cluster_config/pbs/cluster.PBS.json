@@ -128,6 +128,8 @@
         "error": "logs/ME.total_hisat2_to_genome.{wildcards.sample}.err"
     },
     "download_fastq": {
+        "ppn": "4",
+        "threads": "4",
         "name": "ME.download_fastq.{wildcards.sample}",
         "output": "logs/ME.download_fastq.{wildcards.sample}.out",
         "error": "logs/ME.download_fastq.{wildcards.sample}.err"
@@ -163,6 +165,8 @@
         "error": "logs/ME.Round1_filter.{wildcards.sample}.err"
     },
     "download_fastq2": {
+        "ppn": "4",
+        "threads": "4",
         "name": "ME.download_fastq2.{wildcards.sample}",
         "output": "logs/ME.download_fastq2.{wildcards.sample}.out",
         "error": "logs/ME.download_fastq2.{wildcards.sample}.err"

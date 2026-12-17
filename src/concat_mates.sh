@@ -6,7 +6,8 @@
 # read: the Round2 genome blacklist then removes a junction read whenever its
 # mate aligns unspliced to the genome.
 #
-# Usage: concat_mates.sh mate_1.fastq.gz mate_2.fastq.gz out.fastq.gz [threads]
+# Usage: concat_mates.sh mate_1.fastq[.gz] mate_2.fastq[.gz] out.fastq.gz [threads]
+# The mates may be gzipped or plain FASTQ.
 # Compresses with pigz when it is on PATH, otherwise gzip; the output is the same.
 #
 # The separator line is written as a bare "+". fasterq-dump repeats the read
@@ -28,6 +29,6 @@ else
 fi
 
 {
-    gzip -dc "$mate1" | awk 'NR % 4 == 1 { $1 = $1 "_1" } NR % 4 == 3 { $0 = "+" } { print }'
-    gzip -dc "$mate2" | awk 'NR % 4 == 1 { $1 = $1 "_2" } NR % 4 == 3 { $0 = "+" } { print }'
+    gzip -dcf "$mate1" | awk 'NR % 4 == 1 { $1 = $1 "_1" } NR % 4 == 3 { $0 = "+" } { print }'
+    gzip -dcf "$mate2" | awk 'NR % 4 == 1 { $1 = $1 "_2" } NR % 4 == 3 { $0 = "+" } { print }'
 } | "${compress[@]}" > "$out"
