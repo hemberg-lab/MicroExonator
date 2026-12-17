@@ -1,5 +1,6 @@
 #version 2.0.0-beta.1
 
+import os
 import sys
 import yaml
 from collections import defaultdict
@@ -14,6 +15,10 @@ from src.filtering_config import (
     selected_microexon_output,
 )
 random.seed(123)
+# Several scripts write tags and junction lists in set order, which follows
+# Python's per-process string hashing. A fixed seed, inherited by every job,
+# makes those files the same from run to run.
+os.environ.setdefault("PYTHONHASHSEED", "0")
 
 configfile : "config.yaml"
 DATA = set([])

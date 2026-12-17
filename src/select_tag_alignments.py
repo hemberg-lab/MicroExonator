@@ -8,7 +8,8 @@ read (bowtie -k 1) such reads were lost at random, and more so with longer
 flanks. Bowtie now reports several alignments per read (-k N); this filter
 keeps, for each read, one alignment that crosses its tag's junction with at
 least 8 nt on each side, choosing the fewest mismatches and breaking ties
-with a seeded choice per read. Reads with no junction-crossing alignment keep
+with a seeded choice per read among the tied alignments sorted by tag name,
+so the result does not depend on the order Bowtie reports them in. Reads with no junction-crossing alignment keep
 their first alignment and are discarded downstream as before.
 
 Usage: bowtie ... -S | select_tag_alignments.py > sample.sam.raw
@@ -48,6 +49,9 @@ def choose(rows):
     best = [row for row in crossing if mismatches(row) == fewest]
     if len(best) == 1:
         return best[0]
+    # Bowtie reports alignments in tag-index order, so sort the tied ones first:
+    # the choice then depends only on the read and its candidate tags.
+    best.sort(key=lambda row: (row[2], int(row[3]), row[1]))
     return random.Random(SEED + zlib.crc32(rows[0][0].encode())).choice(best)
 
 
