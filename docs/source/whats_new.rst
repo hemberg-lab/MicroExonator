@@ -4,59 +4,105 @@
 What's new
 ==========
 
-MicroExonator 2.0.0-beta.1
-==========================
+MicroExonator 2.0.0
+===================
 
-This version ports MicroExonator to Python 3 and fixes several quantification problems that affected a sizeable share of microexons. Every change is covered by tests, including an end-to-end test on simulated reads with known PSI. The ``MiMB`` branch, which accompanies the *Methods in Molecular Biology* chapter, is unchanged.
+*Currently in beta (2.0.0-beta.1).*
 
-Python 3 and defaults
----------------------
+MicroExonator 2.0.0 runs under Python 3, corrects several quantification problems that affected a sizeable share of microexons, and can test differential inclusion without Whippet. PSI values will differ from those of earlier versions, so do not mix results from both in one analysis.
 
-* All pipeline scripts run under Python 3, with pinned conda environments.
-* The robustness filter is the default confidence filter; it needs a ``bulk_samples`` file with the condition of each bulk sample. The original Gaussian mixture filter is available as ``filter_method : legacy_mixture`` and needs no ``bulk_samples`` file.
-* Whippet receives corrected MicroExonator PSI values by default.
+In short:
 
-Quantification fixes
---------------------
+* PSI is more accurate for long reads, for microexons annotated only as included, for consecutive microexons, for microexons that share a splice site with a longer exon, and for junctions with a copy in the genome.
+* Differential inclusion works without installing Julia or Whippet. Whippet is still available.
+* The slowest quantification steps are about 10 times faster.
+* New reports flag microexons and samples whose results need care.
+* The single-cell targets of the *Methods in Molecular Biology* chapter work again.
 
-Each fix can be switched off to reproduce the counts of earlier versions. See :doc:`how_it_works` for details.
+The ``MiMB`` branch, which accompanies that chapter, is unchanged.
 
-* **Read length.** Tag flanks were fixed at 100 nt and reads were not trimmed, so reads longer than 100 nt over-counted inclusion (increasingly with microexon length) and most of their junction reads were lost. Tag flanks now follow ``max_read_len`` (default 150) and longer reads are trimmed to it. On simulated 150 nt reads, the old version overestimated PSI by +0.02 for microexons under 10 nt, +0.06 for 10 to 19 nt and +0.085 for 20 to 30 nt.
-* **Microexons without an annotated skipping junction.** Many microexons are annotated only as included, so their exclusion reads could not be counted and PSI stayed at 1. A skipping tag is now added for each such intron (``synthetic_skip_tags``).
-* **Consecutive microexons.** Skipping reads of one microexon that land on its neighbour's inclusion junction, and reads on the junction between two microexons, are now counted for both (``consecutive_microexons``).
-* **Microexons sharing a splice site with a longer exon.** Inclusion is now counted from the microexon's unshared side, and the longer exon counts once as exclusion, through its far junction. Previously its reads were counted over both of its introns and once per annotated exon sharing them, and were also subtracted from inclusion, so PSI was underestimated (by 0.12 on average in simulations, up to 0.37) (``shared_splice_site_correction``).
-* **Junctions with a copy in the genome.** Reads that also align to the genome are now removed only if they fit the genome at least as well as the junction (``mismatch_aware_blacklist``).
-* **Mixed** ``ME_DB`` **files.** BED6 rows are read correctly, and single-column rows no longer change the length limit for the rows after them.
+.. _upgrading:
+
+Upgrading from an earlier version
+---------------------------------
+
+Start from a fresh clone, and check these points before reusing an old ``config.yaml``:
+
+* **Sample groups are now needed for bulk RNA-seq.** The default confidence filter reads the condition of each sample from a ``bulk_samples`` file (see :doc:`setup`). To keep the original filter, set ``filter_method : legacy_mixture``, which needs no such file.
+* **Differential inclusion no longer uses Whippet by default.** Set ``delta_method : whippet`` to keep the Whippet route.
+* **Corrected PSI is the default**, so ``use_corrected_PSI`` is no longer read. Set ``use_uncorrected_PSI : T`` to pass uncorrected values to Whippet.
+* **Cluster resources.** ``Round2_bowtie_to_tags``, ``bowtie_to_genome`` and ``bowtie_genome_index`` now use 8 threads, and the FASTQ download steps use 4. Update your cluster configuration (see :ref:`cluster_resources`).
+* **Old download scripts.** If you do reuse a folder, delete the scripts in ``download/`` that an earlier version wrote (see :doc:`troubleshooting`).
+
+Use Snakemake 7.32.4, the version MicroExonator is tested with.
+
+More accurate quantification
+----------------------------
+
+:doc:`how_it_works` explains each of these in detail.
+
+* **Read length.** Reads longer than 100 nt used to over-count inclusion, and most of their junction reads were lost. The exon sequence on each side of a junction now follows ``max_read_len`` (default 150), and longer reads are trimmed to it. On simulated 150 nt reads, earlier versions overestimated PSI by 0.02 for microexons under 10 nt, 0.06 for 10 to 19 nt and 0.085 for 20 to 30 nt. See :ref:`read_length`.
+* **Microexons annotated only as included.** Without an annotated skipping junction, skipping reads could not be counted and PSI stayed at 1. A skipping junction is now added for each of these introns (``synthetic_skip_tags``). See :ref:`skipping_tags`.
+* **Consecutive microexons.** Reads that skip one microexon but include its neighbour, and reads on the junction between the two, are now counted for the right microexon (``consecutive_microexons``). See :ref:`consecutive`.
+* **Microexons that share a splice site with a longer exon.** Reads from the longer exon were counted more than once, so PSI was underestimated, by 0.12 on average in simulations and by up to 0.37. Inclusion is now counted from the side the microexon does not share, and the longer exon counts once (``shared_splice_site_correction``). See :ref:`shared_site`.
+* **Junctions with a copy in the genome.** Junction reads that also align to a genomic copy, such as a processed pseudogene, were always removed. They are now removed only if they fit the genome at least as well as the junction (``mismatch_aware_blacklist``). See :ref:`blacklist`.
+* **Reads that fit several junctions.** The alignment that crosses a junction with the fewest mismatches is now used, instead of one picked arbitrarily. Ties are resolved in the same way in every run.
+* **Paired-end SRA runs.** The two mates of a fragment now have distinct read names. Before, a junction read could be discarded because its mate aligned to the genome.
+* **Known microexon files.** BED6 rows in ``ME_DB`` are read correctly, and BED12, BED6 and single-column rows can be mixed in one file.
+* **Read cut-off.** Corrected PSI files now follow ``min_reads_PSI``; the cut-off was fixed at 5 before.
+
+The options named in parentheses can each be set to ``F`` to turn that correction off.
 
 Differential inclusion without Whippet
 --------------------------------------
 
-* Differential inclusion uses MicroExonator's own test by default; ``delta_method : whippet`` selects the Whippet route. ``downstream_only : T`` on its own now runs Whippet on the annotation alone, as the *Methods in Molecular Biology* chapter describes; it used to also need ``Only_whippet : T``. ``delta_method : microexonator`` tests differential inclusion of microexons with MicroExonator's own PSI and read counts, using Whippet's statistical model, so Julia and Whippet do not need to be installed. With the same inputs it reproduces Whippet's ``DeltaPsi`` to within 0.02. See :doc:`differential_inclusion_analysis`.
+``differential_inclusion`` now tests microexons with MicroExonator's own PSI and read counts. It applies Whippet's statistical model, so Julia and Whippet do not need to be installed. Given the same input, its ``DeltaPsi`` for microexons stayed within 0.03 of Whippet's in the datasets compared.
+
+Whippet remains the choice for testing other types of splicing events: set ``delta_method : whippet``. To run Whippet on the annotation alone, ``downstream_only : T`` is now enough. See :doc:`differential_inclusion_analysis`.
 
 New reports
 -----------
 
-* ``Report/read_lengths.tsv``: read lengths per sample, with warnings for samples that look like another library type.
-* ``Report/ME_junction_genomic_copies.txt``: microexons whose junctions have an unspliced copy in the genome.
-* ``Report/ME_ambiguous_positions.txt``: short microexons whose position in the intron cannot be resolved from reads.
-* ``Report/ME_consecutive_runs.txt``: microexons adjacent to other microexons.
+* ``Report/read_lengths.tsv``: read lengths per sample, with a warning for samples that look like another type of library.
+* ``Report/ME_junction_genomic_copies.txt``: microexons whose junctions have an unspliced copy in the genome. Their PSI can be biased.
+* ``Report/ME_ambiguous_positions.txt``: short microexons that fit more than one position in their intron.
+* ``Report/ME_consecutive_runs.txt``: microexons next to other microexons.
 
-Input and cluster setup
------------------------
+Speed and reproducibility
+-------------------------
 
-* Local FASTQ files are copied with a bare ``+`` separator line and read names limited to printable ASCII, which Whippet and Bowtie need; clean ``.fastq.gz`` files are copied as they are. See :doc:`setup`.
-* Paired-end mates joined from SRA downloads also get a bare ``+`` separator line.
-* A PBS cluster example (``Examples/Cluster_config/pbs/cluster.PBS.json``) with resources measured on hg38 runs, and a fixed LSF example. ``Round2_filter`` memory grows with read depth; see :ref:`cluster_resources`.
-* Start-up no longer prints Python ``DeprecationWarning`` messages from other packages; deprecated configuration keys are reported as one ``Note:`` line.
-* Faster quantification: reading the microexon reads from each FASTQ (``ME_reads``) runs about 10 times faster, finding the introns that contain each microexon (``Get_ME_from_annotation``) about 10 times faster, and the two Bowtie steps of quantification use 8 threads. Outputs are unchanged.
-* ``Optimize_hard_drive : T`` works again: quantification fetches its own temporary copy of each FASTQ after discovery and every quantification step reads it, so nothing is downloaded twice. ``validate_fastq_list`` works again for quantification; a duplicate helper in ``Round2.smk`` pointed it at files no rule produced.
-* The corrected PSI files use ``min_reads_PSI`` as their read cut-off; it was fixed at 5 before. Single-cell pseudo-bulks use it too, and now keep microexons that are fully skipped in a pseudo-bulk (PSI 0). They were left out before, so the single-cell confidence filter could keep a microexon in a cell type where it is mostly skipped.
-* The single-cell targets of the *Methods in Molecular Biology* chapter (``snakepool``, ``quant_unpool_single_cell``, ``collapse_whippet`` and ``cluster_bams``) work again; they had been switched off by mistake. Each comparison now keeps its own number of pseudo-bulks and repeats, and differentially included nodes are matched against the microexons of the configured confidence filter.
-* SRA runs are downloaded with ``prefetch`` and ``fasterq-dump`` from sra-tools 3 (``src/download_sra.py``) instead of ``fastq-dump`` from sra-tools 2.11. A failed download now stops the job with an error, and Snakemake retries it twice; before, the error went unnoticed until a later step missed the file. Download scripts left by earlier versions must be deleted (see :doc:`troubleshooting`).
-* The experimental Google Cloud Storage input (``google_path``) has been removed, so the Google Cloud packages are no longer needed.
+* Extracting the microexon reads from each FASTQ file (``ME_reads``) and finding the introns that contain each microexon (``Get_ME_from_annotation``) are each about 10 times faster, with unchanged results.
+* The two Bowtie alignment steps of quantification use 8 threads.
+* Tags, junction lists and alignments are written in a fixed order, so repeating a run with the same software gives the same results.
 
-Testing
--------
+Input data
+----------
 
-* Unit tests cover the counting rules, tag generation and configuration handling.
-* An mm10 smoke test runs the whole workflow on simulated reads with known PSI, including loci with two and three consecutive microexons, and checks that the mean PSI of every event in every sample group is within 0.15 of its simulated value.
+* **SRA runs** are downloaded with sra-tools 3 (``prefetch`` and ``fasterq-dump``). A failed download stops with an error that names the run, and is retried twice. Before, the failure only showed up in a later step.
+* **Local FASTQ files** are cleaned as they are copied: some read names and ``+`` lines made Bowtie or Whippet fail. Files that need no cleaning are copied as they are. See :doc:`setup`.
+* **Annotation.** A BED12 file without a GTF is enough again, except for the steps that use Whippet or Salmon.
+* ``Optimize_hard_drive`` and ``validate_fastq_list`` work again for quantification.
+
+Single-cell analysis
+--------------------
+
+* The ``snakepool``, ``quant_unpool_single_cell``, ``collapse_whippet`` and ``cluster_bams`` targets work again, and each comparison keeps its own number of pseudo-bulks and repeats.
+* Microexons that are fully skipped in a pseudo-bulk are kept with a PSI of 0. They were left out before, so a mostly skipped microexon could pass the confidence filter.
+
+See :doc:`single_cell_analysis`.
+
+Configuration and examples
+--------------------------
+
+* ``Examples/Runs/Template`` is a starting configuration for 2.0.0, and the other examples have been updated.
+* ``Examples/Cluster_config`` has a new PBS example, with resources measured on human data, and a corrected LSF example.
+* Outdated configuration keys are reported at start-up in a single ``Note:`` line.
+* The experimental Google Cloud Storage input (``google_path``) has been removed.
+* MicroExonator is distributed under the MIT licence (see :doc:`licence`).
+
+How this version was tested
+---------------------------
+
+Unit tests cover the counting rules, the generation of junction tags and the configuration options. An end-to-end test on simulated mouse reads with known PSI checks that the mean PSI of every scored microexon in every sample group is within 0.15 of its simulated value. Microexons whose junctions have a near copy in the genome are reported but not scored.
+
+The single-cell targets have been checked by building their job plans, not yet by a complete run on real data.
