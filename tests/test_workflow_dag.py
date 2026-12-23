@@ -169,6 +169,27 @@ class WorkflowSelectionTests(unittest.TestCase):
         self.assertIn("Report/ME_junction_genomic_copies.txt", result.stdout)
         self.assertIn("Report/read_lengths.tsv", result.stdout)
 
+    def test_only_recurrent_novel_microexons_are_quantified(self):
+        # the later line in config.yaml wins; the test run has one FASTQ file
+        result = self.run_quant_dry_run(print_shell=True, extra_config=("min_number_files_detected: 3",))
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        table = "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric"
+        self.assertIn("src/recurrent_microexons.py {} 3 ".format(table), result.stdout)
+        for script in ("src/Micro_exons_tags.py", "src/Get_annotated_microexons.py", "awk 'NR==FNR"):
+            command = next(l for l in result.stdout.splitlines() if script in l)
+            self.assertIn(table + ".recurrent", command)
+            self.assertNotIn(table + " ", command)
+        self.assertIn("Note: min_number_files_detected is 3 but this run has 1 FASTQ file(s)", result.stdout)
+        self.assertNotIn("Note: min_number_files_detected", self.run_quant_dry_run().stdout)
+
+    def test_known_microexons_only_needs_no_recurrence_step(self):
+        result = self.run_quant_dry_run(extra_config=("skip_discovery: T", "only_db: T", "min_number_files_detected: 3"))
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("recurrent", result.stdout)
+        self.assertNotIn("Note: min_number_files_detected", result.stdout)
+
     def test_configurations_with_the_old_working_directory_key_still_run(self):
         result = self.run_quant_dry_run(extra_config=("working_directory: /old/path/",))
 

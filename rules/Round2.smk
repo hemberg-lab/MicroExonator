@@ -199,7 +199,7 @@ else:
     rule Micro_Exon_Tags:
         input:
             "Round1/ME_TAGs.fa",
-            "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric"
+            "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric.recurrent"
         output:
             "Round2/ME_canonical_SJ_tags.de_novo.fa"
         conda:
@@ -210,7 +210,7 @@ else:
     rule Get_ME_from_annotation:
         input:
             config["Genome_fasta"],
-            "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric",
+            "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric.recurrent",
             config["Gene_anontation_bed12"],
             "data/GT_AG_U2_5.pwm",
             "data/GT_AG_U2_3.pwm",
@@ -242,7 +242,7 @@ else:
 
     rule merge_ME_centric:
         input:
-            denovo = "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric",
+            denovo = "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric.recurrent",
             annotated = "data/DB.ME_centric"
         output:
             "Round2/TOTAL.ME_centric.txt"

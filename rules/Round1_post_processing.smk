@@ -81,3 +81,18 @@ rule Micro_Exon_table:
     shell:
         "cat Round1/*.sam.row_ME.filter1 | awk 'NF==16' > Round1/TOTAL/TOTAL.sam.row_ME.filter1  &&"
         "python3 src/ME_centric_table.py Round1/TOTAL/TOTAL.sam.row_ME.filter1 > {output}"
+
+
+# min_number_files_detected: a novel microexon is quantified only if it was
+# found in this many FASTQ files. The full table above is kept.
+rule recurrent_microexons:
+    input:
+        "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric"
+    params:
+        min_files = int(config["min_number_files_detected"])
+    output:
+        "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric.recurrent"
+    conda:
+        "../envs/core.yaml"
+    shell:
+        "python3 src/recurrent_microexons.py {input} {params.min_files} Round1/*.sam.row_ME.filter1 > {output}"

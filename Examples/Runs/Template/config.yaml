@@ -14,7 +14,7 @@ bulk_samples : bulk_samples.tsv          # condition of each sample
 
 # ---- Microexons ----
 # ME_DB : /path/to/known_microexons.bed12   # known microexons to add, e.g. from VastDB
-min_number_files_detected : 2               # samples needed to keep a new microexon
+min_number_files_detected : 2               # FASTQ files needed to keep a new microexon
 
 # To measure only known microexons, turn on both:
 # skip_discovery : T

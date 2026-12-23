@@ -20,7 +20,7 @@ Required
    * - ``Gene_anontation_bed12`` or ``Gene_anontation_GTF``
      - Transcript annotation, either as a 12-column BED file or as a GTF with gene, transcript and exon features (for example from GENCODE or Ensembl). At least one is required; the GTF is also needed for the Whippet modules.
    * - ``min_number_files_detected``
-     - Minimum number of samples in which a putative novel microexon must be found during discovery to be kept for quantification. We recommend at least 2 for single-end data and 3 when paired-end files are present.
+     - Minimum number of FASTQ files in which a novel microexon must be found during discovery to be quantified. The two files of a paired-end sample count separately, and an SRA run counts as one file. We recommend at least 2 for single-end data and 3 when paired-end files are present; with a single FASTQ file, use 1. Annotated microexons and those in ``ME_DB`` are always quantified.
    * - ``bulk_samples``
      - Tab-separated file assigning each bulk sample to a condition (columns ``sample`` and ``condition``; see :doc:`setup`). Required for bulk RNA-seq runs with the default robustness filter; not needed with ``filter_method : legacy_mixture`` or ``downstream_only : T``, which do not use conditions. Pure single-cell runs use the cluster metadata instead.
 

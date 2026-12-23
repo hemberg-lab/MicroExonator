@@ -266,6 +266,10 @@ elif str2bool(config.get("skip_discovery", False)):
     include : "rules/Round2_post_processing.smk"
     include : "rules/Round2_quant_filters.smk"
 else:
+    if int(config["min_number_files_detected"]) > len(DATA):
+        sys.stderr.write(
+            "Note: min_number_files_detected is {} but this run has {} FASTQ file(s), so no novel "
+            "microexon can be kept.\n".format(config["min_number_files_detected"], len(DATA)))
     include : "rules/Round1.smk"
     include : "rules/Round1_post_processing.smk"
     include : "rules/Round2.smk"
