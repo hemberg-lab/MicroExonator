@@ -80,7 +80,7 @@ else:
         conda:
             "../envs/core.yaml"
         shell:
-            "bowtie {input[1]} -p {threads} -q {input[0]} -S -v 2 --seed 123| awk '$2==0 || $2==16'> {output}"
+            "bowtie {input[1]} -p {threads} --reorder -q {input[0]} -S -v 2 --seed 123| awk '$2==0 || $2==16'> {output}"
 
 
 rule Round2_filter:

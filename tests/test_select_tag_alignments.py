@@ -41,6 +41,15 @@ class SelectTagAlignmentTests(unittest.TestCase):
         self.assertEqual(len(first), 1)
         self.assertEqual(list(sta.select([a, b])), first)
 
+    def test_ties_do_not_depend_on_the_order_bowtie_reports_them(self):
+        # Bowtie reports a read's alignments in tag-index order, which is not
+        # the same in every run, so the choice must not depend on it.
+        tags = ["chr1:10+{}|tx|100_100".format(end) for end in range(500, 520)]
+        for read in ("r5", "r6", "r7", "r8", "r9"):
+            rows = [sam(read, tag, 41) for tag in tags]
+            chosen = {tuple(sta.select(order)) for order in (rows, rows[::-1], rows[7:] + rows[:7])}
+            self.assertEqual(len(chosen), 1, read)
+
     def test_reads_without_crossing_alignment_keep_their_first_and_headers_pass(self):
         lines = ["@HD\tVN:1.0\n", INSIDE_FLANK, sam("r4", "chr1:10+500|tx|100_100", 1)]
         self.assertEqual(list(sta.select(lines)), lines)
