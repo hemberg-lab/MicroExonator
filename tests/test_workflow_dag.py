@@ -176,10 +176,15 @@ class WorkflowSelectionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         table = "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric"
         self.assertIn("src/recurrent_microexons.py {} 3 ".format(table), result.stdout)
-        for script in ("src/Micro_exons_tags.py", "src/Get_annotated_microexons.py", "awk 'NR==FNR"):
-            command = next(l for l in result.stdout.splitlines() if script in l)
-            self.assertIn(table + ".recurrent", command)
-            self.assertNotIn(table + " ", command)
+        command = next(l for l in result.stdout.splitlines() if "src/Get_annotated_microexons.py" in l)
+        self.assertIn(table + ".recurrent", command)
+        self.assertNotIn(table + " ", command)
+        # all microexon tags come from the command above
+        self.assertIn("src/Micro_exons_tags.py  Round1/ME_TAGs.fa NA ", result.stdout)
+        # the quantified table takes the discovered microexons with all their host introns
+        self.assertIn(" data/discovered.ME_centric", command)
+        merge = next(l for l in result.stdout.splitlines() if "awk 'NR==FNR" in l)
+        self.assertIn("data/DB.ME_centric data/discovered.ME_centric > Round2/TOTAL.ME_centric.txt", merge)
         self.assertIn("Note: min_number_files_detected is 3 but this run has 1 FASTQ file(s)", result.stdout)
         self.assertNotIn("Note: min_number_files_detected", self.run_quant_dry_run().stdout)
 

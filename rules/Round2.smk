@@ -198,14 +198,15 @@ else:
 
     rule Micro_Exon_Tags:
         input:
-            "Round1/ME_TAGs.fa",
-            "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric.recurrent"
+            "Round1/ME_TAGs.fa"
+        params:
+            "NA"  # skipping tags only; Get_ME_from_annotation writes the tags of every microexon
         output:
             "Round2/ME_canonical_SJ_tags.de_novo.fa"
         conda:
             "../envs/core.yaml"
         shell:
-            "python3 src/Micro_exons_tags.py  {input} > {output}"
+            "python3 src/Micro_exons_tags.py  {input} {params} > {output}"
 
     rule Get_ME_from_annotation:
         input:
@@ -223,11 +224,12 @@ else:
             flank = config["max_read_len"]
         output:
             "data/ME_canonical_SJ_tags.DB.fa",
-            "data/DB.ME_centric"
+            "data/DB.ME_centric",
+            discovered = "data/discovered.ME_centric"
         conda:
             "../envs/pybedtools.yaml"
         shell:
-            "python3 src/Get_annotated_microexons.py  {input[0]} {input[1]} {input[2]} {input[3]} {input[4]} {params.bw} {params.ME_len} {input[5]} {params.synthetic_skip_tags} {params.flank}"
+            "python3 src/Get_annotated_microexons.py  {input[0]} {input[1]} {input[2]} {input[3]} {input[4]} {params.bw} {params.ME_len} {input[5]} {params.synthetic_skip_tags} {params.flank} {output.discovered}"
 
     rule merge_tags:
         input:
@@ -242,7 +244,7 @@ else:
 
     rule merge_ME_centric:
         input:
-            denovo = "Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric.recurrent",
+            denovo = "data/discovered.ME_centric",
             annotated = "data/DB.ME_centric"
         output:
             "Round2/TOTAL.ME_centric.txt"

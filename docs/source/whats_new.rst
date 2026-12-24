@@ -50,6 +50,7 @@ More accurate quantification
 * **Paired-end SRA runs.** The two mates of a fragment now have distinct read names. Before, a junction read could be discarded because its mate aligned to the genome.
 * **Known microexon files.** BED6 rows in ``ME_DB`` are read correctly, and BED12, BED6 and single-column rows can be mixed in one file.
 * **Novel microexons.** ``min_number_files_detected`` now decides which novel microexons are quantified. Before, it was applied only by the original filter (``legacy_mixture``), after quantification.
+* **Host introns of novel microexons.** Novel microexons are now quantified on every annotated intron that contains them, and with every annotated path through the neighbouring exons, as annotated ones are. Before, reads from their other introns, or from transcripts where they are next to another microexon, were not counted.
 * **Read cut-off.** Corrected PSI files now follow ``min_reads_PSI``; the cut-off was fixed at 5 before.
 
 The options named in parentheses can each be set to ``F`` to turn that correction off.

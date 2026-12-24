@@ -7,6 +7,7 @@ from pybedtools import BedTool
 import pyBigWig
 from collections import defaultdict
 
+from host_introns import containing_junctions, drop_shared, introns_to_add, with_added_introns
 from intron_hits import containing_introns
 from tag_paths import maximal_flanks, path_label
 from synthetic_skip_tags import (
@@ -82,7 +83,7 @@ def PWM_to_dict(file):
     return matrix
 
 
-def main(ME_centric, bed12, U2_GTAG_5_file, U2_GTAG_3_file, phylop, ME_len, ME_DB=False, existing_SJ_tags="NA", flank=100):
+def main(ME_centric, bed12, U2_GTAG_5_file, U2_GTAG_3_file, phylop, ME_len, ME_DB=False, existing_SJ_tags="NA", flank=100, discovered_out="NA"):
 
 
     # Tag flanks must be at least as long as the reads (max_read_len); reads
@@ -111,6 +112,7 @@ def main(ME_centric, bed12, U2_GTAG_5_file, U2_GTAG_3_file, phylop, ME_len, ME_D
     TOTAL_U2_max_score = U2_GTAG_5_max_score + U2_GTAG_3_max_score
 
     found_ME = set([])
+    discovered = {}  # ME: row; repeated rows are kept once
     ME_chroms = set([])
 
     if ME_centric!="NA":
@@ -123,6 +125,7 @@ def main(ME_centric, bed12, U2_GTAG_5_file, U2_GTAG_3_file, phylop, ME_len, ME_D
             ME_chrom =  "_".join(ME.split("_")[:-3])
 
             found_ME.add(ME)
+            discovered.setdefault(ME, row)
             ME_chroms.add(ME_chrom)
 
     introns = set([])
@@ -350,7 +353,15 @@ def main(ME_centric, bed12, U2_GTAG_5_file, U2_GTAG_3_file, phylop, ME_len, ME_D
     intron_bed = intron_bed.sort()
 
     # Containing introns of every microexon, from one bedtools call (src/intron_hits.py)
-    ME_introns = containing_introns(intron_bed, non_detected_ME)
+    # Discovered microexons that are not annotated go through the same search.
+    annotated_ME = {"_".join([c, st, str(s), str(e)]) for (c, s, e, st, l) in non_detected_ME}
+    only_discovered = {}
+    for ME in discovered:
+        ME_chrom, ME_strand, ME_start, ME_end = parse_microexon_id(ME)
+        if ME not in annotated_ME and ME_chrom in Genome:
+            only_discovered[ME] = (ME_chrom, ME_start, ME_end, ME_strand, ME_end - ME_start)
+
+    ME_introns = containing_introns(intron_bed, list(non_detected_ME) + list(only_discovered.values()))
 
 
     TOTAL_SJ_starts = set([])
@@ -365,7 +376,57 @@ def main(ME_centric, bed12, U2_GTAG_5_file, U2_GTAG_3_file, phylop, ME_len, ME_D
         [(c, st, s, e) for (c, s, e, st, l) in non_detected_ME]
         + [parse_microexon_id(me) for me in found_ME]
     )
+    annotated_SJs, annotated_seqs = {}, {}
     synthetic_out = open('data/ME_synthetic_skip_tags.txt', 'w')
+
+    def write_tags(out_tags, SJ, ME, transcript, SJ_chrom, SJ_start, SJ_end, SJ_strand, estart, eend):
+        """Inclusion tags of one microexon on one intron, and a skipping tag if it has none."""
+
+        micro_exon_seq_found = Genome[SJ_chrom][estart:eend]
+        if SJ_strand == "-":
+            micro_exon_seq_found = micro_exon_seq_found.reverse_complement()
+        micro_exon_seq_found = str(micro_exon_seq_found).upper()
+
+        path_pairs = [
+            (UP_TAG, DOWN_TAG)
+            for UP_TAG in SJ_start_seqs[(SJ_chrom, int(SJ_start) )]
+            for DOWN_TAG in SJ_end_seqs[(SJ_chrom, int(SJ_end) )]
+        ]
+        write_skip = write_synthetic and needs_synthetic_tag(
+            SJ_chrom, SJ_strand, int(SJ_start), int(SJ_end),
+            existing_skip_introns, synthetic_written, ME_boundaries,
+        )
+
+        for path_index, (UP_TAG, DOWN_TAG) in enumerate(path_pairs):
+
+            path_transcript = path_label(transcript, path_index)
+
+            ME_TAG = UP_TAG +  Genome[SJ_chrom][estart:eend] + DOWN_TAG
+
+            tag_pos = "_".join(map(str, [len(UP_TAG), micro_exon_seq_found, len(DOWN_TAG)]))
+
+            if SJ_strand == "-":
+
+                 ME_TAG = ME_TAG.reverse_complement()
+
+                 tag_pos = "_".join(map(str, [len(UP_TAG), micro_exon_seq_found, len(DOWN_TAG)][::-1]))
+
+            ME_TAG = str(ME_TAG).upper()
+
+            out_tags.write(">" + "|".join([ SJ, path_transcript ,  tag_pos]) + "\n" )
+            out_tags.write(ME_TAG + "\n")
+
+            if write_skip:
+                skip_header, skip_sequence = skip_tag_record(
+                    SJ_chrom, SJ_strand, int(SJ_start), int(SJ_end),
+                    path_transcript, UP_TAG, DOWN_TAG,
+                )
+                out_tags.write(">" + skip_header + "\n")
+                out_tags.write(skip_sequence + "\n")
+                synthetic_out.write("\t".join([SJ, ME, path_transcript]) + "\n")
+
+        if write_skip:
+            synthetic_written.add(SJ)
 
     with open('data/ME_canonical_SJ_tags.DB.fa', 'w') as out_tags, open('data/DB.ME_centric', 'w') as out_ME_centric,  open('data/DB.ME_centric.non_overlaping.txt', 'w') as  non_overlaping_out  :
 
@@ -481,46 +542,7 @@ def main(ME_centric, bed12, U2_GTAG_5_file, U2_GTAG_3_file, phylop, ME_len, ME_D
                     ### TAG creation
 
 
-                    path_pairs = [
-                        (UP_TAG, DOWN_TAG)
-                        for UP_TAG in SJ_start_seqs[(SJ_chrom, int(SJ_start) )]
-                        for DOWN_TAG in SJ_end_seqs[(SJ_chrom, int(SJ_end) )]
-                    ]
-                    write_skip = write_synthetic and needs_synthetic_tag(
-                        SJ_chrom, SJ_strand, int(SJ_start), int(SJ_end),
-                        existing_skip_introns, synthetic_written, ME_boundaries,
-                    )
-
-                    for path_index, (UP_TAG, DOWN_TAG) in enumerate(path_pairs):
-
-                        path_transcript = path_label(transcript, path_index)
-
-                        ME_TAG = UP_TAG +  Genome[chrom][estart:eend] + DOWN_TAG
-
-                        tag_pos = "_".join(map(str, [len(UP_TAG), micro_exon_seq_found, len(DOWN_TAG)]))
-
-                        if strand == "-":
-
-                             ME_TAG = ME_TAG.reverse_complement()
-
-                             tag_pos = "_".join(map(str, [len(UP_TAG), micro_exon_seq_found, len(DOWN_TAG)][::-1]))
-
-                        ME_TAG = str(ME_TAG).upper()
-
-                        out_tags.write(">" + "|".join([ SJ, path_transcript ,  tag_pos]) + "\n" )
-                        out_tags.write(ME_TAG + "\n")
-
-                        if write_skip:
-                            skip_header, skip_sequence = skip_tag_record(
-                                SJ_chrom, SJ_strand, int(SJ_start), int(SJ_end),
-                                path_transcript, UP_TAG, DOWN_TAG,
-                            )
-                            out_tags.write(">" + skip_header + "\n")
-                            out_tags.write(skip_sequence + "\n")
-                            synthetic_out.write("\t".join([SJ, ME, path_transcript]) + "\n")
-
-                    if write_skip:
-                        synthetic_written.add(SJ)
+                    write_tags(out_tags, SJ, ME, transcript, SJ_chrom, SJ_start, SJ_end, SJ_strand, estart, eend)
 
                     # print ">" + "|".join([ ME_TAG_ID, transcript,  tag_pos ])
                     # print ME_TAG
@@ -530,6 +552,8 @@ def main(ME_centric, bed12, U2_GTAG_5_file, U2_GTAG_3_file, phylop, ME_len, ME_D
 
 
                 total_SJs = ",".join(SJs)
+                annotated_SJs[ME] = SJs
+                annotated_seqs[ME] = micro_exon_seq_found
 
 
 
@@ -552,6 +576,42 @@ def main(ME_centric, bed12, U2_GTAG_5_file, U2_GTAG_3_file, phylop, ME_len, ME_D
 
                 out_ME_centric.write("\t".join(map(str, info)) + "\n")
 
+        if discovered_out != "NA":
+
+            additions = {
+                ME: introns_to_add(info[1], info[2], set(discovered[ME][3].split(",")), ME_introns.get(info, []))
+                for ME, info in only_discovered.items()
+            }
+            listed = {ME: discovered[ME][3].split(",") for ME in only_discovered}
+            sequences = {ME: discovered[ME][6] for ME in only_discovered}
+            listed.update(annotated_SJs)
+            sequences.update(annotated_seqs)
+            additions = drop_shared(additions, sequences, listed)
+
+            with open(discovered_out, 'w') as out_discovered:
+
+                for ME, row in discovered.items():
+
+                    if ME in only_discovered:
+
+                        chrom, estart, eend, strand, elength = only_discovered[ME]
+                        added = additions[ME]
+
+                        # Every flank path of the listed junctions too: the Round1 tags they
+                        # were found on leave out paths through short exons, such as a
+                        # neighbouring microexon.
+                        listed_introns = [(SJ, line) for SJ, line in containing_junctions(ME_introns.get(only_discovered[ME], [])).items()
+                                          if SJ in listed[ME]]
+
+                        for SJ, line in listed_introns + added:
+                            SJ_chrom, SJ_start, SJ_end, ID, score, SJ_strand = line.split("\t")
+                            write_tags(out_tags, SJ, ME, row[1], SJ_chrom, SJ_start, SJ_end, SJ_strand, estart, eend)
+
+                        if added:
+                            row = with_added_introns(row, [SJ for SJ, line in added])
+
+                    out_discovered.write("\t".join(row) + "\n")
+
     synthetic_out.close()
 
 
@@ -573,7 +633,8 @@ if __name__ == '__main__':
     Genomictabulator(sys.argv[1])
     existing_SJ_tags = sys.argv[9] if len(sys.argv) > 9 else "NA"
     flank = int(sys.argv[10]) if len(sys.argv) > 10 else 100
-    main (sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], int(sys.argv[7]), sys.argv[8], existing_SJ_tags, flank)
+    discovered_out = sys.argv[11] if len(sys.argv) > 11 else "NA"
+    main (sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], int(sys.argv[7]), sys.argv[8], existing_SJ_tags, flank, discovered_out)
 
 
 #python3 ~/my_src/Micro-Exonator/Get_annotated_microexons.py ../../../../../Genome/mm10/mm10.fa Round1/TOTAL/TOTAL.sam.row_ME.filter1.ME_centric ../../../../../Genome/mm10/Tracks/Gene_annotation/gencode.vM11.annotation.bed12 ../../../../../Genome/mm10/Tracks/SpliceRack/mm10_GT_AG_U2_5.good.matrix ../../../../../Genome/mm10/Tracks/SpliceRack/mm10_GT_AG_U2_3.good.matrix ../../../../../Genome/mm10/Tracks/Phylop/mm10.60way.phyloP60way.bw 30
